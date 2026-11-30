@@ -1639,7 +1639,10 @@ isLoading: boolean = false;
           const slots = await firstValueFrom(this.appointmentService.getBookedSlots(doctorId, formattedDate));
           const taken = (slots ?? []).some((s: any) => !s.complete && s.time === chosenTime);
           const currentAppt = this.currentAppointment || this.appointment;
+          // Only a CONFIRMED appointment holds its slot. A pending (e.g. Online)
+          // one doesn't, so a taken slot at its own time belongs to someone else.
           const isOwnSlot = !!(currentAppt
+            && currentAppt.status === 'confirmed'
             && currentAppt.doctorId === doctorId
             && currentAppt.date === formattedDate
             && currentAppt.time === chosenTime);

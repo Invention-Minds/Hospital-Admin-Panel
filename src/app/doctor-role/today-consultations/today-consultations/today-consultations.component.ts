@@ -15,6 +15,7 @@ import { FormArray, FormBuilder, FormGroup } from '@angular/forms';
 import { PrescriptionService } from '../../../services/prescription/prescription.service';
 import { loadPdfMake } from '../../../shared/pdf/pdfmake-loader';
 import { DownloadOtpService } from '../../../shared/download-otp/download-otp.service';
+import { openServerPdf, serverPdfErrorMessage } from '../../../shared/pdf/open-server-pdf';
 import { getJmrhPdfBranding, JmrhPdfBranding } from '../../../shared/pdf/jmrh-letterhead';
 import { keepHeadingsWithContent, OPD_ASSESSMENT_PDF_STYLES } from '../../../shared/pdf/opd-assessment-pdf';
 import { buildSavedVisitSummaryContent, resolveVisitRecords } from '../../../shared/pdf/opd-visit-summary-pdf';
@@ -2605,10 +2606,28 @@ export class TodayConsultationsComponent {
 
 
   async printVisitSummary(data: any) {
+    const id = data?.id;
+    if (!id) {
+      this.messageService.add({ severity: 'warn', summary: 'Missing info', detail: 'Visit not found.' });
+      return;
+    }
     if (!(await this.downloadOtp.verify('Visit summary PDF'))) return;
-    // PDF library is loaded only when a PDF is generated.
+
+    // Same PDF the patient gets on WhatsApp, built on the server in the doctor
+    // mobile app's design. Stamped with the Download ID like other downloads.
+    this.appointmentService.getVisitSummaryPdf(id).subscribe({
+      next: (blob: Blob) => openServerPdf(blob, `VisitSummary_${data.date}.pdf`),
+      error: async (err: any) => {
+        const detail = await serverPdfErrorMessage(err, 'Could not load the visit summary.');
+        this.messageService.add({ severity: 'error', summary: 'Error', detail });
+      },
+    });
+  }
+
+  /** Previous browser-built (pdfmake) visit summary — replaced by the server
+   *  PDF above; kept unused until the new design is confirmed in use. */
+  private async printVisitSummaryLegacy(data: any) {
     const pdfMake = await loadPdfMake();
-    console.log(data)
     const { date, prnNumber } = data;
 
     // const first$ = this.appointmentService.getDetailsByPRN(pnrNumber);
@@ -2742,8 +2761,6 @@ export class TodayConsultationsComponent {
    * doctor can't mistype or redirect the number.
    */
   async sendVisitSummaryWhatsApp(data: any): Promise<void> {
-    // PDF library is loaded only when a PDF is generated.
-    const pdfMake = await loadPdfMake();
     if (this.sendingWhatsapp) return;
     const { id, date, prnNumber } = data || {};
     if (!id || !prnNumber || !date) {
@@ -2751,31 +2768,19 @@ export class TodayConsultationsComponent {
       return;
     }
 
-    const fail = (detail: string, err?: unknown) => {
-      this.sendingWhatsapp = false;
-      if (err) console.error('send visit summary error', err);
-      this.messageService.add({ severity: 'error', summary: 'Error', detail });
-    };
-
+    // The server builds the PDF (the doctor mobile app's design) and sends it.
     this.sendingWhatsapp = true;
-    this.appointmentService.getDetailsByPRN(prnNumber).subscribe({
-      next: (res: any) => {
-        this.buildVisitSummaryDocDefinition(data, res)
-          .then((docDefinition) => {
-            pdfMake.createPdf(docDefinition).getBase64((base64: string) => {
-              this.appointmentService.sendVisitSummaryWhatsApp({ appointmentId: id, pdfBase64: base64 }).subscribe({
-                next: (resp: any) => {
-                  this.sendingWhatsapp = false;
-                  const to = resp?.sentTo ? ` to ${resp.sentTo}` : '';
-                  this.messageService.add({ severity: 'success', summary: 'Sent', detail: `Visit summary sent${to} on WhatsApp.` });
-                },
-                error: (err: any) => fail(err?.error?.error || 'Failed to send on WhatsApp.', err),
-              });
-            });
-          })
-          .catch((err) => fail('Failed to build the visit summary.', err));
+    this.appointmentService.sendVisitSummaryWhatsApp({ appointmentId: id }).subscribe({
+      next: (resp: any) => {
+        this.sendingWhatsapp = false;
+        const to = resp?.sentTo ? ` to ${resp.sentTo}` : '';
+        this.messageService.add({ severity: 'success', summary: 'Sent', detail: `Visit summary sent${to} on WhatsApp.` });
       },
-      error: (err: any) => fail('Failed to load visit details.', err),
+      error: (err: any) => {
+        this.sendingWhatsapp = false;
+        console.error('send visit summary error', err);
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: err?.error?.error || 'Failed to send on WhatsApp.' });
+      },
     });
   }
 

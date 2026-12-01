@@ -24,8 +24,19 @@ export function loadPdfMake(): Promise<any> {
     const pdfFonts: any = (pdfFontsModule as any).default ?? pdfFontsModule;
 
     // vfs_fonts has shipped the font table in different shapes across versions.
-    const vfs = pdfFonts?.vfs ?? pdfFonts?.pdfMake?.vfs;
-    if (vfs) pdfMake.vfs = vfs;
+    // 0.2.20 exports the table itself ({ 'Roboto-Regular.ttf': … }), which the
+    // first two lookups missed — no fonts were registered and every PDF failed
+    // with "File 'Roboto-Medium.ttf' not found in virtual file system".
+    const vfs = pdfFonts?.vfs ?? pdfFonts?.pdfMake?.vfs
+      ?? (pdfFonts?.['Roboto-Regular.ttf'] ? pdfFonts : undefined);
+    if (vfs) {
+      // createPdf reads the module-level table set by addVirtualFileSystem;
+      // pdfMake.vfs is kept for builds that read the property instead.
+      if (typeof pdfMake.addVirtualFileSystem === 'function') pdfMake.addVirtualFileSystem(vfs);
+      pdfMake.vfs = vfs;
+    } else {
+      console.error('[pdfmake] font table not found in vfs_fonts — PDFs will fail to build');
+    }
 
     // Download ID footer: open(), print() and download() all go through
     // getBlob(), so the PDF is stamped once there (download-stamp.ts).

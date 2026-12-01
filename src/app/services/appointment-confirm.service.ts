@@ -637,11 +637,17 @@ export class AppointmentConfirmService {
     return this.http.get(`${this.apiUrl}/consultation-summary`, { params });
   }
 
-  /** Send an OPD visit-summary PDF (base64, built on the frontend) to the patient
-   *  over WhatsApp — mirrors the estimation document flow. */
-  /** The backend derives the recipient + name from the appointment's patient record. */
-  sendVisitSummaryWhatsApp(payload: { appointmentId: number; pdfBase64: string }): Observable<any> {
+  /** Send the OPD visit summary to the patient over WhatsApp. The server builds
+   *  the PDF (same design as the doctor mobile app) and derives the recipient +
+   *  name from the appointment's patient record. */
+  sendVisitSummaryWhatsApp(payload: { appointmentId: number }): Observable<any> {
     return this.http.post(`${this.apiUrl}/send-visit-summary`, payload);
+  }
+
+  /** The same visit-summary PDF for the Print icon. A blob request, so the
+   *  interceptor attaches the download OTP grant + ticket. */
+  getVisitSummaryPdf(appointmentId: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${appointmentId}/visit-summary-pdf`, { responseType: 'blob' });
   }
   updateAppointmentVitals(appointmentId: number, vitals: any): Observable<any> {
     return this.http.put(`${this.apiUrl}/${appointmentId}/vitals`, vitals);

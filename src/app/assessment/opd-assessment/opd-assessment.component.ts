@@ -19,6 +19,7 @@ import {
   OPD_ASSESSMENT_PDF_STYLES,
 } from '../../shared/pdf/opd-assessment-pdf';
 import { VoiceOpdService } from '../../services/voice-opd/voice-opd.service';
+import { openServerPdf, serverPdfErrorMessage } from '../../shared/pdf/open-server-pdf';
 import {
   AdmitContext,
   AdmittedEvent,
@@ -819,6 +820,29 @@ loadAssessment(appointmentId: number) {
       });
   }
   async printAssessment() {
+    // Eye-department visits keep the full assessment print: the consultation
+    // summary design has no ophthalmology section, so it would drop the eye findings.
+    if (this.showOphthalmology) return this.printAssessmentLegacy();
+
+    // Everyone else prints the consultation summary — the same PDF the patient
+    // gets on WhatsApp and the doctor mobile app sends — built on the server
+    // from the SAVED note.
+    if (!this.appointmentId || !this.formData?.id) {
+      this.messageService.add({ severity: 'warn', summary: 'Save first', detail: 'Save the OPD note before printing.' });
+      return;
+    }
+    if (!(await this.downloadOtp.verify('OPD assessment PDF'))) return;
+    this.appointmentService.getVisitSummaryPdf(this.appointmentId).subscribe({
+      next: (blob: Blob) => openServerPdf(blob, `VisitSummary_${this.formData?.date || this.appointmentId}.pdf`),
+      error: async (err: any) => {
+        const detail = await serverPdfErrorMessage(err, 'Could not load the visit summary.');
+        this.messageService.add({ severity: 'error', summary: 'Error', detail });
+      },
+    });
+  }
+
+  /** The full "OPD Initial Assessment" print, built in the browser from the form. */
+  private async printAssessmentLegacy() {
     if (!(await this.downloadOtp.verify('OPD assessment PDF'))) return;
     // PDF library is loaded only when a PDF is generated.
     const pdfMake = await loadPdfMake();

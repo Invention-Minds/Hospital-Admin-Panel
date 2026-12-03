@@ -3,7 +3,7 @@ import { Subject, interval } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 
 import {
-  HmisImportService, HmisImportResult, HmisImportStatus, HmisImportItem, HmisImportAction,
+  HmisImportService, HmisImportResult, HmisImportStatus, HmisImportItem, HmisImportAction, HmisLeftOutcome,
 } from '../services/hmis-import.service';
 
 type Tab = 'attention' | 'ADMIT' | 'TRANSFER' | 'DISCHARGE' | 'all';
@@ -36,6 +36,11 @@ export class HmisImportComponent implements OnInit, OnDestroy {
   statusLoaded = false;
   tab: Tab = 'attention';
   now = Date.now();
+
+  /** "Not in HMIS occupancy" rows: admissionId → ticked + outcome. */
+  leftPick: Record<string, { on: boolean; outcome: HmisLeftOutcome }> = {};
+  closingLeft = false;
+  leftMessage = '';
 
   readonly kindLabel: Record<string, string> = {
     OCCUPANCY: 'Current occupancy', ADMISSIONS: 'Admissions', DISCHARGES: 'Discharge summary', MOVEMENT: 'Patient movement',
@@ -113,6 +118,8 @@ export class HmisImportComponent implements OnInit, OnDestroy {
     this.preview = null;
     this.applied = null;
     this.errorMessage = '';
+    this.leftPick = {};
+    this.leftMessage = '';
   }
 
   private setFiles(list: File[]): void {
@@ -123,6 +130,8 @@ export class HmisImportComponent implements OnInit, OnDestroy {
     this.applied = null;
     this.preview = null;
     this.errorMessage = '';
+    this.leftPick = {};
+    this.leftMessage = '';
     if (this.files.length) this.runPreview();
   }
 
@@ -162,6 +171,51 @@ export class HmisImportComponent implements OnInit, OnDestroy {
         this.loadStatus();
       },
       error: (e) => { this.busy = null; this.errorMessage = e?.error?.message || 'Import failed'; },
+    });
+  }
+
+  // ── patients no longer in HMIS occupancy ─────────────────────────────
+
+  get leftRows(): HmisImportItem[] {
+    return (this.preview?.items ?? []).filter((i) => i.leftHmis && i.admissionId);
+  }
+
+  pickFor(i: HmisImportItem): { on: boolean; outcome: HmisLeftOutcome } {
+    const id = i.admissionId!;
+    return this.leftPick[id] ??= { on: false, outcome: 'discharged' };
+  }
+
+  get leftTicked(): number {
+    return this.leftRows.filter((i) => this.leftPick[i.admissionId!]?.on).length;
+  }
+
+  closeLeft(): void {
+    const rows = this.leftRows
+      .filter((i) => this.leftPick[i.admissionId!]?.on)
+      .map((i) => ({ admissionId: i.admissionId!, outcome: this.leftPick[i.admissionId!].outcome }));
+    if (!rows.length || this.closingLeft) return;
+    const expired = rows.filter((r) => r.outcome === 'expired').length;
+    const msg = `Close ${rows.length} admission(s) in DocMinds` + (expired ? ` (${expired} as expired)` : '') +
+      '? Their beds are freed and their diet ends.';
+    if (typeof window !== 'undefined' && !window.confirm(msg)) return;
+    this.closingLeft = true;
+    this.leftMessage = '';
+    this.errorMessage = '';
+    this.svc.closeLeft(rows).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (r) => {
+        this.closingLeft = false;
+        const done = new Set(rows.map((x) => x.admissionId));
+        if (this.preview) {
+          this.preview = {
+            ...this.preview,
+            items: this.preview.items.filter((i) => !(i.leftHmis && done.has(i.admissionId!))),
+            summary: { ...this.preview.summary, REVIEW: Math.max(0, this.preview.summary.REVIEW - done.size) },
+          };
+        }
+        this.leftMessage = `${r.closed} closed` + (r.skipped ? ` · ${r.skipped} were already closed` : '') +
+          '. If a bed change was blocked by one of them, upload the exports again.';
+      },
+      error: (e) => { this.closingLeft = false; this.errorMessage = e?.error?.message || 'Could not close the admissions'; },
     });
   }
 

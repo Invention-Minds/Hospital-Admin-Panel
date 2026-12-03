@@ -36,6 +36,7 @@
   <div class="dx-empty" *ngIf="busy === 'preview'">Reading the exports…</div>
 
   <ng-container *ngIf="preview && busy !== 'preview'">
+    <div class="dx-banner dx-banner-bad" *ngFor="let w of preview.warnings || []">⚠ {{ w }}</div>
     <div class="dx-banner dx-banner-good" *ngIf="applied && !applied.summary.failed">
       Imported: {{ applied.summary.ADMIT }} admitted, {{ applied.summary.TRANSFER }} bed changes, {{ applied.summary.DISCHARGE }} discharged.
       Kitchen and dietitian alerts were raised.
@@ -72,6 +73,44 @@
       <span class="dx-spacer"></span>
       <button type="button" class="dx-btn dx-btn-primary" (click)="clear()">New import</button>
     </div>
+
+    <!-- Admitted in DocMinds but gone from HMIS occupancy -->
+    <section class="dx-card" *ngIf="leftRows.length || leftMessage">
+      <div class="dx-card-head"><h3>Not in HMIS occupancy any more <span class="dx-count">{{ leftRows.length }}</span></h3></div>
+      <p class="dx-muted hi-card-sub">
+        DocMinds still has these patients admitted, but the HMIS occupancy file doesn't have them, so they were probably discharged, died or left.
+        Tick the ones who have left, choose Discharged or Expired, and close them. Their beds are freed and their diet ends.
+      </p>
+      <div class="dx-banner dx-banner-good" *ngIf="leftMessage">{{ leftMessage }}</div>
+      <div class="dx-scroll" *ngIf="leftRows.length">
+        <table class="diet-grid">
+          <thead><tr><th></th><th>Adm no.</th><th>PRN</th><th>Patient</th><th>Ward</th><th>Bed</th><th>Close as</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let i of leftRows" [class.is-act]="pickFor(i).on">
+              <td class="dx-tight"><input type="checkbox" [(ngModel)]="pickFor(i).on" [attr.aria-label]="'Close ' + (i.patientName || i.hmisAdmissionNo)" /></td>
+              <td class="is-strong dx-tight">{{ i.hmisAdmissionNo }}</td>
+              <td class="dx-tight">{{ i.prn || '—' }}</td>
+              <td>{{ i.patientName || '—' }}</td>
+              <td>{{ i.ward || '—' }}</td>
+              <td class="dx-tight">{{ i.bed || '—' }}</td>
+              <td>
+                <select class="dx-input" [(ngModel)]="pickFor(i).outcome" [disabled]="!pickFor(i).on">
+                  <option value="discharged">Discharged</option>
+                  <option value="expired">Expired (death)</option>
+                </select>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="dx-actionbar" *ngIf="leftRows.length">
+        <span class="hi-action-text">Only ticked patients are closed. Leave a patient unticked if they're still in the hospital.</span>
+        <span class="dx-spacer"></span>
+        <button type="button" class="dx-btn dx-btn-primary" (click)="closeLeft()" [disabled]="!leftTicked || closingLeft">
+          {{ closingLeft ? 'Closing…' : 'Close ' + leftTicked + ' ticked' }}
+        </button>
+      </div>
+    </section>
 
     <!-- Ward matching -->
     <section class="dx-card" *ngIf="preview.wards.length">

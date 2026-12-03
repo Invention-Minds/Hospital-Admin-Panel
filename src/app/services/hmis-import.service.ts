@@ -15,10 +15,17 @@ export interface HmisImportItem {
   fromBed?: string;
   note?: string;
   error?: string;
+  /** Admitted in DocMinds but not in HMIS occupancy — staff may close it. */
+  leftHmis?: boolean;
+  admissionId?: string;
 }
+
+export type HmisLeftOutcome = 'discharged' | 'expired';
 
 export interface HmisImportResult {
   applied: boolean;
+  /** Missing files and what can't be detected without them. */
+  warnings?: string[];
   files: Array<{ name: string; kind: 'ADMISSIONS' | 'OCCUPANCY' | 'DISCHARGES' | 'MOVEMENT'; rows: number }>;
   summary: Record<HmisImportAction, number> & { newWards: number; newBeds: number; newPatients: number; failed: number };
   wards: Array<{ hmisName: string; matchedTo: string | null; how: 'remembered' | 'same-name' | 'similar' | 'new' }>;
@@ -44,6 +51,11 @@ export class HmisImportService {
 
   apply(files: File[]): Observable<HmisImportResult> {
     return this.http.post<HmisImportResult>(`${this.base}/apply`, this.form(files));
+  }
+
+  /** Close patients who are no longer in HMIS occupancy (ticked by staff). */
+  closeLeft(rows: Array<{ admissionId: string; outcome: HmisLeftOutcome }>): Observable<{ closed: number; skipped: number }> {
+    return this.http.post<{ closed: number; skipped: number }>(`${this.base}/close-left`, { rows });
   }
 
   status(): Observable<HmisImportStatus | null> {

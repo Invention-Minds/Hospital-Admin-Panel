@@ -13,6 +13,8 @@
 //   - stored files opened by URL → openStampedFile()
 // Kept DI-free like download-grant.store.ts.
 
+import { guardPopupDocument } from '../security/popup-sanitize';
+
 const TTL_MS = 3 * 60 * 1000;
 const PDF_MARK = 'DownloadID:';
 const FOOTER_ID = 'dl-stamp-footer';
@@ -218,8 +220,12 @@ export function installDownloadStamp(): void {
   nativeOpen = open;
   window.open = (url?: string | URL, target?: string, features?: string): Window | null => {
     const win = open(url, target, features);
+    const blank = !url || String(url) === 'about:blank';
+    // Blank popups share our origin: sanitise whatever is written into them
+    // (backstop for print builders that interpolate patient text).
+    if (win && blank) guardPopupDocument(win);
     const ref = currentDownloadRef();
-    if (win && ref && (!url || String(url) === 'about:blank')) stampPopup(win, ref);
+    if (win && ref && blank) stampPopup(win, ref);
     return win;
   };
 }

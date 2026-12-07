@@ -6,6 +6,17 @@ import { InvestigationResult, InvestigationResultService } from '../../services/
 import { DownloadOtpService } from '../../shared/download-otp/download-otp.service';
 import { openStampedFile } from '../../shared/download-otp/download-stamp';
 
+/** https: anywhere, or a path on this site (e.g. /files/...). Nothing else. */
+export function isTrustableReportUrl(url: string): boolean {
+  const u = url.trim();
+  if (u.startsWith('/') && !u.startsWith('//')) return true;
+  try {
+    return new URL(u).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Phase 9.11 — Reusable PDF result viewer modal.
  *
@@ -37,7 +48,7 @@ export class ReportViewerComponent implements OnChanges {
   @Output() acknowledged = new EventEmitter<InvestigationResult>();
 
   // We have to bypass Angular's URL-security check for the iframe — the GCS
-  // URL is trusted and bound at runtime, so DomSanitizer wraps it.
+  // URL is checked (isTrustableReportUrl) then bound at runtime, so DomSanitizer wraps it.
   safeReportUrl: SafeResourceUrl | null = null;
   acking = false;
   ackError = '';
@@ -50,8 +61,12 @@ export class ReportViewerComponent implements OnChanges {
 
   ngOnChanges(_changes: SimpleChanges): void {
     this.ackError = '';
-    if (this.result?.reportUrl) {
-      this.safeReportUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.result.reportUrl);
+    const url = this.result?.reportUrl;
+    // Only https (GCS / lab portals) or a same-site path may be trusted for the
+    // iframe — reportUrl can arrive via HMIS/lab webhooks, and a javascript:
+    // URL here would run inside our origin.
+    if (url && isTrustableReportUrl(url)) {
+      this.safeReportUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
     } else {
       this.safeReportUrl = null;
     }

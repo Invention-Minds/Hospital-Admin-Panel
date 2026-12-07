@@ -109,7 +109,7 @@
 .rx-header,
 .rx-row {
   display: grid;
-  grid-template-columns: 74px minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 0.8fr);
+  grid-template-columns: 74px minmax(0, 1.5fr) minmax(0, 1.5fr) minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1.05fr);
   align-items: center;
   gap: 10px;
 }
@@ -151,3 +151,8 @@
   border-radius: 6px; cursor: pointer; padding: 5px 7px; font-size: 12px; line-height: 1;
 }
 .revert-btn:hover { background: #e0e7ff; }
+
+/* Qty + unit (ml / g / nos) share the last column. */
+.qty-cell { display: flex; align-items: center; gap: 4px; width: 100%; box-sizing: border-box; }
+.qty-cell input { flex: 1 1 auto; min-width: 0; }
+.qty-cell select { flex: 0 0 auto; width: 58px; }

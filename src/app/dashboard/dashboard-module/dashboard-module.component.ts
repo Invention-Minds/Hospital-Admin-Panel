@@ -8,6 +8,7 @@ import { environment } from '../../../environment/environment';
 import { MessageService } from 'primeng/api';
 import { NotificationRecipientService } from '../../services/notification-recipient.service';
 import { isQualityEditor } from '../../quality/quality-access';
+import { clearSessionData } from '../../shared/security/clear-session';
 
 /** Bells addressed to one user whose entityType is 'Incident:<uuid>' — click opens the incident. */
 const IncidentBellTypes = new Set([
@@ -469,12 +470,9 @@ export class DashboardModuleComponent implements OnInit, OnDestroy {
   }
   
   confirmLogout() {
-    // Clear user session and redirect to login
-    localStorage.removeItem('username');
-    localStorage.removeItem('role');
-    localStorage.removeItem('token');
-    localStorage.removeItem('departmentName');
-    localStorage.removeItem('department');
+    // Clear everything the user left in the browser (token, cached patient
+    // list, ids…) — not just a few keys — then go to login.
+    clearSessionData();
     this.router.navigate(['/login']);
     this.showLogoutConfirmDialog = false;
   }

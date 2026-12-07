@@ -9,6 +9,7 @@ import { app } from '../../../../server';
 import { MessageService } from 'primeng/api';
 import e from 'express';
 import { DownloadOtpService } from '../../shared/download-otp/download-otp.service';
+import { escapeHtml } from '../../shared/security/html-escape';
 
 interface AppointmentSummary {
   username: string;
@@ -1139,7 +1140,7 @@ export class AdminReportComponent {
     // console.log('Printing appointments for user ID:', userId);
 
     let printContents = `
-      <h1>Appointments Report for User ID: ${userId}</h1>
+      <h1>Appointments Report for User ID: ${escapeHtml(userId)}</h1>
       <table border="1">
         <thead>
           <tr>
@@ -1159,14 +1160,14 @@ export class AdminReportComponent {
     userAppointments.forEach((appointment, index) => {
       printContents += `
         <tr>
-          <td>${index + 1}</td>
-          <td>${appointment.patientName}</td>
-          <td>${appointment.phoneNumber}</td>
-          <td>${appointment.doctorName}</td>
-          <td>${appointment.department}</td>
-          <td>${appointment.date}</td>
-          <td>${appointment.time}</td>
-          <td>${appointment.status}</td>
+          <td>${escapeHtml(index + 1)}</td>
+          <td>${escapeHtml(appointment.patientName)}</td>
+          <td>${escapeHtml(appointment.phoneNumber)}</td>
+          <td>${escapeHtml(appointment.doctorName)}</td>
+          <td>${escapeHtml(appointment.department)}</td>
+          <td>${escapeHtml(appointment.date)}</td>
+          <td>${escapeHtml(appointment.time)}</td>
+          <td>${escapeHtml(appointment.status)}</td>
         </tr>
       `;
     });

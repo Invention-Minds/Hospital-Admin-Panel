@@ -6,6 +6,7 @@ import { ToastModule } from 'primeng/toast';
 
 import { PrescriptionService } from '../../../services/prescription/prescription.service';
 import { DownloadOtpService } from '../../download-otp/download-otp.service';
+import { escapeHtml } from '../../security/html-escape';
 
 /** Viewport coordinates for a position:fixed suggestion list. */
 interface SuggestPos {
@@ -82,6 +83,13 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     '5ml-5ml-5ml', 'Stat', 'Till Review', 'SOS', 'Daily',
   ];
   readonly durationOptions = ['Daily', '3 days', '5 days', '7 days', '10 days'];
+  /** Standard instructions; anything else is typed via "✎ Custom…". */
+  readonly instructionOptions = [
+    'After food', 'Before food', 'With food', 'Empty stomach', 'At bedtime',
+    'Apply locally', 'As directed',
+  ];
+  /** What Qty counts: nos (tablets/capsules…), ml (syrups, drops, gels…), g. */
+  readonly quantityUnits = ['nos', 'ml', 'g'];
 
   constructor(private fb: FormBuilder, private prescriptionService: PrescriptionService, private messageService: MessageService, private downloadOtp: DownloadOtpService) {
     this.form = this.fb.group({
@@ -189,8 +197,8 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     if (last && !last.get('genericName')?.value && !last.get('brandName')?.value) return;
     this.tablets.push(this.fb.group({
       genericName: [''], brandName: [''], frequency: [''], duration: [''],
-      instructions: [''], quantity: [''], isFavorite: [false],
-      freqCustom: [false], durCustom: [false],
+      instructions: [''], quantity: [''], quantityUnit: ['nos'], isFavorite: [false],
+      freqCustom: [false], durCustom: [false], instrCustom: [false],
     }));
     this.filteredBrandOptions.push([]);
     this.brandOptions = this.allTablets.map((b: any) => b.brandName);
@@ -260,8 +268,8 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     const insertAt = (block.length ? block[block.length - 1] : index) + 1;
     this.tablets.insert(insertAt, this.fb.group({
       genericName: [genericName], brandName: [brandName], frequency: [''], duration: [''],
-      instructions: [''], quantity: [''], isFavorite: [false],
-      freqCustom: [false], durCustom: [false],
+      instructions: [''], quantity: [''], quantityUnit: [this.tablets.at(index)?.get('quantityUnit')?.value || 'nos'],
+      isFavorite: [false], freqCustom: [false], durCustom: [false], instrCustom: [false],
     }));
     this.filteredBrandOptions.splice(insertAt, 0, this.filteredBrandOptions[index] ?? []);
     this.filteredBrandNames.splice(insertAt, 0, []);
@@ -366,7 +374,12 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     const genericName = array.at(index).get('genericName')?.value?.trim();
     if (!brandName) return;
     const existing = this.allTablets.find((t) => t.brandName === brandName);
-    if (existing) { array.at(index).patchValue({ tabletId: existing.id, genericName: existing.genericName }); return; }
+    if (existing) {
+      array.at(index).patchValue({ tabletId: existing.id, genericName: existing.genericName });
+      // Drug rows only: Qty unit follows the medicine type (syrup → ml …).
+      if (array === this.tablets) this.applyUnitForType(index, existing.type);
+      return;
+    }
     this.prescriptionService.createTablet({
       brandName, genericName: genericName || brandName, type: 'default', description: '',
       doctorId: this.doctorId != null ? this.doctorId.toString() : undefined,
@@ -425,11 +438,61 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
   computeQuantity(index: number): void {
     const row = this.tablets.at(index);
     if (!row) return;
-    const perDay = this.parseFrequencyPerDay(row.get('frequency')?.value);
+    const freq = row.get('frequency')?.value;
+    // For ml / g the dose pattern only gives a total when it is itself in ml
+    // ("5ml-5ml-5ml" × 5 days = 75 ml). "1-0-1" counts doses, not ml — the
+    // doctor enters the bottle / tube size instead.
+    const unit = row.get('quantityUnit')?.value || 'nos';
+    if (unit !== 'nos' && !/ml/i.test(String(freq ?? ''))) return;
+    const perDay = this.parseFrequencyPerDay(freq);
     const days = this.parseDurationDays(row.get('duration')?.value);
     if (perDay != null && days != null) {
       row.get('quantity')?.setValue(Math.round(perDay * days * 100) / 100);
     }
+  }
+
+  // ─── Qty unit from the medicine type (TabletMaster.type) ────────────────
+  /** ml for liquids, drops, gels and creams (what doctors asked for); nos for
+   *  everything counted (tablets, capsules, injections, sachets …). The doctor
+   *  can still switch the unit on the row. */
+  unitForType(type: string | null | undefined): string {
+    const t = String(type ?? '').toLowerCase();
+    if (!t) return 'nos';
+    if (/syrup|suspension|liquid|solution|drop|mouth ?wash|gargle|expectorant|emulsion|elixir|oil|iv fluid|gel|jelly|cream|lotion|ointment|onitment|paste/.test(t)) return 'ml';
+    return 'nos';
+  }
+  private unitForBrand(brandName: string | null | undefined): string {
+    const m = this.allTablets.find((t) => t.brandName === brandName);
+    return this.unitForType(m?.type);
+  }
+  private applyUnitForType(index: number, type: string | null | undefined): void {
+    const row = this.tablets.at(index);
+    if (!row) return;
+    const unit = this.unitForType(type);
+    if (row.get('quantityUnit')?.value === unit) return;
+    // A tablet-count auto-filled before the brand was known isn't a valid ml
+    // amount — clear it rather than save "6 ml" for a syrup.
+    if (unit !== 'nos') row.get('quantity')?.setValue('');
+    row.get('quantityUnit')?.setValue(unit);
+    this.computeQuantity(index);
+  }
+
+  // ─── Instruction dropdown + custom text ─────────────────────────────────
+  isStdInstruction(v: any): boolean {
+    const s = String(v ?? '').trim();
+    return s === '' || this.instructionOptions.includes(s);
+  }
+  onInstructionChange(index: number): void {
+    const row = this.tablets.at(index);
+    if (row.get('instructions')?.value === '__custom__') {
+      row.get('instrCustom')?.setValue(true);
+      row.get('instructions')?.setValue('');
+    }
+  }
+  revertInstruction(index: number): void {
+    const row = this.tablets.at(index);
+    row.get('instrCustom')?.setValue(false);
+    row.get('instructions')?.setValue('');
   }
 
   onFrequencyChange(index: number): void {
@@ -560,8 +623,9 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     if (!fav.genericName || !fav.brandName) { this.messageService.add({ severity: 'warn', summary: 'Incomplete Favorite', detail: 'Please select generic and brand.' }); return; }
     this.tablets.push(this.fb.group({
       genericName: [fav.genericName], brandName: [fav.brandName], frequency: [fav.frequency || ''],
-      duration: [fav.duration || ''], instructions: [fav.instructions || ''], quantity: [''], isFavorite: [true],
-      freqCustom: [false], durCustom: [false],
+      duration: [fav.duration || ''], instructions: [fav.instructions || ''], quantity: [''],
+      quantityUnit: [this.unitForBrand(fav.brandName)], isFavorite: [true],
+      freqCustom: [false], durCustom: [false], instrCustom: [false],
     }));
     const tabletIndex = this.tablets.length - 1;
     this.computeQuantity(tabletIndex);
@@ -813,7 +877,7 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     const payload = {
       ...raw,
       tablets: (raw.tablets || []).map((t: any) => {
-        const { freqCustom, durCustom, ...rest } = t;
+        const { freqCustom, durCustom, instrCustom, ...rest } = t;
         return rest;
       }),
     };
@@ -852,8 +916,8 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     // missing data, and the sequence is already carried by the "Days 1–3" /
     // "then Days 4–8" labels in the Instruction column.
     const rows = tablets.map((t) => `
-      <tr><td>${t.genericName || ''}</td><td>${t.brandName || ''}</td><td>${t.frequency || ''}</td>
-      <td>${t.duration || ''}</td><td>${t.instructions || ''}</td><td>${t.quantity || ''}</td></tr>`).join('');
+      <tr><td>${escapeHtml(t.genericName || '')}</td><td>${escapeHtml(t.brandName || '')}</td><td>${escapeHtml(t.frequency || '')}</td>
+      <td>${escapeHtml(t.duration || '')}</td><td>${escapeHtml(t.instructions || '')}</td><td>${escapeHtml(t.quantity || '')}${escapeHtml(t.quantity && t.quantityUnit && t.quantityUnit !== 'nos' ? ' ' + t.quantityUnit : '')}</td></tr>`).join('');
     const win = window.open('', '_blank', 'top=0,left=0,height=100%,width=auto');
     if (!win) return;
     win.document.write(`<html><head><title>Prescription</title><style>
@@ -861,11 +925,11 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
       th,td{border:1px solid #000;padding:8px;text-align:left;font-size:13px}
       h2{margin:0 0 6px} .meta{font-size:13px;color:#333}</style></head><body onload="window.print();window.close()">
       <h2>Prescription</h2>
-      <div class="meta">Patient: ${rx?.patientName || this.patientName} &nbsp; PRN: ${rx?.prn || this.prn} &nbsp; Date: ${rx?.prescribedDate || this.today}</div>
-      <div class="meta">Doctor: ${rx?.prescribedBy || this.doctorName}${(rx?.prescribedByKMC || this.doctorKmc) ? ' (KMC ' + (rx?.prescribedByKMC || this.doctorKmc) + ')' : ''}</div>
+      <div class="meta">Patient: ${escapeHtml(rx?.patientName || this.patientName)} &nbsp; PRN: ${escapeHtml(rx?.prn || this.prn)} &nbsp; Date: ${escapeHtml(rx?.prescribedDate || this.today)}</div>
+      <div class="meta">Doctor: ${escapeHtml(rx?.prescribedBy || this.doctorName)}${(rx?.prescribedByKMC || this.doctorKmc) ? ' (KMC ' + escapeHtml(rx?.prescribedByKMC || this.doctorKmc) + ')' : ''}</div>
       <table><thead><tr><th>Generic</th><th>Brand</th><th>Frequency</th><th>Duration</th><th>Instruction</th><th>Qty</th></tr></thead>
       <tbody>${rows}</tbody></table>
-      ${rx?.remarks ? '<p><b>Remarks:</b> ' + rx.remarks + '</p>' : ''}
+      ${rx?.remarks ? '<p><b>Remarks:</b> ' + escapeHtml(rx.remarks) + '</p>' : ''}
       </body></html>`);
     win.document.close();
   }

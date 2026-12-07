@@ -1,5 +1,6 @@
 import { Injectable, NgZone } from '@angular/core';
 import { Router } from '@angular/router';
+import { clearSessionData } from '../shared/security/clear-session';
 
 @Injectable({
   providedIn: 'root'
@@ -69,7 +70,8 @@ export class InactivityService {
         localStorage.setItem('logoutReason', 'inactivity');
         // Perform your logout logic here
         this.router.navigate(['/login']); // Adjust this to match your logout route
-        localStorage.removeItem('token');
+        clearSessionData(); // keeps 'logoutReason' so login can say why
+        localStorage.setItem('logoutReason', 'inactivity');
       });
     }
   }

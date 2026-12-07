@@ -11,6 +11,7 @@ import moment from 'moment-timezone';
 import { forkJoin } from 'rxjs';
 import { DownloadOtpService, DownloadLogRow } from '../../shared/download-otp/download-otp.service';
 import { AlertService } from '../../services/alert.service';
+import { clearSessionData } from '../../shared/security/clear-session';
 
 // export enum UserRole {
 //   admin = 'admin',
@@ -502,8 +503,10 @@ resetPassword() {
 }
  // Change Password method
  changePassword() {
-  this.authService.changePassword(this.password,this.oldPassword, this.newPassword).subscribe(response => {
-    // console.log('Password changed successfully', response);
+  this.authService.changePassword(this.password,this.oldPassword, this.newPassword).subscribe((response: any) => {
+    // The server ends sessions opened before a password change and returns a
+    // fresh token for this browser — keep it so the user stays signed in.
+    if (response?.token) localStorage.setItem('token', response.token);
     this.password = '';  // Clear the current password
     this.newPassword = '';  // Clear the new password
     this.oldPassword = '';
@@ -530,19 +533,9 @@ resetPassword() {
   }
 
   confirmLogout() {
-    // Clear user session and redirect to login
-    localStorage.removeItem('username');
-    localStorage.removeItem('role');
-    localStorage.removeItem('token');
-    localStorage.removeItem('employeeId');
-    localStorage.removeItem('subAdminType');
-    localStorage.removeItem('adminType');
-    localStorage.removeItem('departmentName');
-    localStorage.removeItem('department');
-    localStorage.removeItem('userId');
-    localStorage.removeItem('nurseId');
-    localStorage.removeItem('name');
-    localStorage.removeItem('blockId');
+    // Clear everything the user left in the browser (token, cached patient
+    // list, ids…) — not just a few keys — then go to login.
+    clearSessionData();
     this.router.navigate(['/login']);
     this.showLogoutConfirmDialog = false;
    this.closeSettings()

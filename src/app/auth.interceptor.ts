@@ -5,6 +5,7 @@ import { catchError } from 'rxjs/operators';
 import { Router } from '@angular/router';
 import { AuthServiceService } from './services/auth/auth-service.service'; // Your AuthService to handle logout logic
 import { currentDownloadGrant, takeDownloadTicket } from './shared/download-otp/download-grant.store';
+import { clearSessionData } from './shared/security/clear-session';
 
 
 @Injectable()
@@ -42,8 +43,7 @@ export class AuthInterceptor implements HttpInterceptor {
           console.warn('⚠️ System is under maintenance. Redirecting...');
           
           // Clear storage to ensure new session after maintenance
-          localStorage.clear();
-          sessionStorage.clear();
+          clearSessionData();
 
           // Redirect to the maintenance page
           this.router.navigate(['/maintenance']);
@@ -54,8 +54,9 @@ export class AuthInterceptor implements HttpInterceptor {
           // Redirect to the login page
           this.router.navigate(['/login']);
 
-          // Optional: Clear any tokens from local storage
-          localStorage.removeItem('token');
+          // Session is gone (expired, revoked, account deactivated or password
+          // changed) — clear everything the user left in this browser.
+          clearSessionData();
         }
 
         // Pass the error to the caller of the function

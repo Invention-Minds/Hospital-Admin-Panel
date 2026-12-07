@@ -7,6 +7,7 @@ import { MessageService } from 'primeng/api';
 import { Router } from '@angular/router';
 import { app } from '../../../../../server';
 import { DownloadOtpService } from '../../../shared/download-otp/download-otp.service';
+import { escapeHtml } from '../../../shared/security/html-escape';
 
 @Component({
   selector: 'app-doctor-appointments',
@@ -166,10 +167,10 @@ export class DoctorAppointmentsComponent {
     if (!(await this.downloadOtp.verify('Doctor appointment summary (Print)'))) return;
     let printContent = `
       <h2>Appointment Summary</h2>
-      <p><strong>Doctor Name:</strong> ${summary.doctorName}</p>
-      <p><strong>Department:</strong> ${summary.department}</p>
-      <p><strong>Date:</strong> ${summary.date}</p>
-      <p><strong>Total Close OPDs:</strong> ${summary.count}</p>
+      <p><strong>Doctor Name:</strong> ${escapeHtml(summary.doctorName)}</p>
+      <p><strong>Department:</strong> ${escapeHtml(summary.department)}</p>
+      <p><strong>Date:</strong> ${escapeHtml(summary.date)}</p>
+      <p><strong>Total Close OPDs:</strong> ${escapeHtml(summary.count)}</p>
       <p><strong>Status:</strong> ${summary.isAccepted ? 'Accepted' : 'Requested'}</p>
       <hr />
       <h3>Appointments:</h3>
@@ -188,11 +189,11 @@ export class DoctorAppointmentsComponent {
     summary.appointments.forEach((appointment: any, index: number) => {
       printContent += `
         <tr>
-          <td>${index + 1}</td>
-          <td>${appointment.patientName}</td>
-          <td>${appointment.time}</td>
-          <td>${appointment.phoneNumber}</td>
-          <td>${appointment.isAccepted ? 'Accepted' : 'Requested'}</td>
+          <td>${escapeHtml(index + 1)}</td>
+          <td>${escapeHtml(appointment.patientName)}</td>
+          <td>${escapeHtml(appointment.time)}</td>
+          <td>${escapeHtml(appointment.phoneNumber)}</td>
+          <td>${escapeHtml(appointment.isAccepted ? 'Accepted' : 'Requested')}</td>
         </tr>`;
     });
   

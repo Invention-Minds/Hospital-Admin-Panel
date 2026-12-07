@@ -4,6 +4,7 @@ import { HealthCheckupServiceService } from '../../services/health-checkup/healt
 import { MessageService } from 'primeng/api';
 import * as FileSaver from 'file-saver';
 import { DownloadOtpService } from '../../shared/download-otp/download-otp.service';
+import { escapeHtml } from '../../shared/security/html-escape';
 
 @Component({
   selector: 'app-doctor-report',
@@ -526,7 +527,7 @@ this.loadServices();
   
     // Start building the print content
     let printContents = `
-      <h1>${role} Report for ${userId}</h1>
+      <h1>${escapeHtml(role)} Report for ${escapeHtml(userId)}</h1>
       <table border="1" style="border-collapse: collapse; width: 100%; text-align: left;">
         <thead>
           <tr>
@@ -550,17 +551,17 @@ this.loadServices();
     filteredData.forEach((item, index) => {
       printContents += `
         <tr>
-          <td style="border: 1px solid #000; padding: 8px;">${index + 1}</td>
-          <td style="border: 1px solid #000; padding: 8px;">${item.firstName}</td>
-          <td style="border: 1px solid #000; padding: 8px;">${item.lastName}</td>
-          <td style="border: 1px solid #000; padding: 8px;">${item.phoneNumber}</td>
-          <td style="border: 1px solid #000; padding: 8px;">${item.email || 'N/A'}</td>
-          <td style="border: 1px solid #000; padding: 8px;">${item.packageName}</td>
-          <td style="border: 1px solid #000; padding: 8px;">${item.appointmentDate}</td>
-          <td style="border: 1px solid #000; padding: 8px;">${item.appointmentTime || 'N/A'}</td>
-          <td style="border: 1px solid #000; padding: 8px;">${item.requestVia}</td>
-          <td style="border: 1px solid #000; padding: 8px;">${item.appointmentStatus}</td>
-          <td style="border: 1px solid #000; padding: 8px;">${item.username}</td>
+          <td style="border: 1px solid #000; padding: 8px;">${escapeHtml(index + 1)}</td>
+          <td style="border: 1px solid #000; padding: 8px;">${escapeHtml(item.firstName)}</td>
+          <td style="border: 1px solid #000; padding: 8px;">${escapeHtml(item.lastName)}</td>
+          <td style="border: 1px solid #000; padding: 8px;">${escapeHtml(item.phoneNumber)}</td>
+          <td style="border: 1px solid #000; padding: 8px;">${escapeHtml(item.email || 'N/A')}</td>
+          <td style="border: 1px solid #000; padding: 8px;">${escapeHtml(item.packageName)}</td>
+          <td style="border: 1px solid #000; padding: 8px;">${escapeHtml(item.appointmentDate)}</td>
+          <td style="border: 1px solid #000; padding: 8px;">${escapeHtml(item.appointmentTime || 'N/A')}</td>
+          <td style="border: 1px solid #000; padding: 8px;">${escapeHtml(item.requestVia)}</td>
+          <td style="border: 1px solid #000; padding: 8px;">${escapeHtml(item.appointmentStatus)}</td>
+          <td style="border: 1px solid #000; padding: 8px;">${escapeHtml(item.username)}</td>
         </tr>
       `;
     });
@@ -576,7 +577,7 @@ this.loadServices();
     popupWin?.document.write(`
       <html>
         <head>
-          <title>${role} Report</title>
+          <title>${escapeHtml(role)} Report</title>
           <style>
             body { font-family: Kanit, sans-serif; margin: 20px; }
             table { width: 100%; border-collapse: collapse; }

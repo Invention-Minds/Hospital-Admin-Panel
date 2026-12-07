@@ -18,6 +18,7 @@ import { start } from 'node:repl';
 import * as moment from 'moment-timezone';
 import { app } from '../../../../server';
 import { DownloadOtpService } from '../../shared/download-otp/download-otp.service';
+import { escapeHtml } from '../../shared/security/html-escape';
 
 interface Appointment {
   id?: number;
@@ -810,11 +811,11 @@ export class AppointmentConfirmComponent {
           <table>
             <thead>
               <tr>
-                ${Object.keys(selectedFields[0]).map(key => `<th>${key}</th>`).join('')}
+                ${Object.keys(selectedFields[0]).map(key => `<th>${escapeHtml(key)}</th>`).join('')}
               </tr>
             </thead>
             <tbody>
-              ${selectedFields.map((row: any) => `<tr>${Object.values(row).map(value => `<td>${value}</td>`).join('')}</tr>`).join('')}
+              ${selectedFields.map((row: any) => `<tr>${Object.values(row).map(value => `<td>${escapeHtml(value)}</td>`).join('')}</tr>`).join('')}
             </tbody>
           </table>
         </body>

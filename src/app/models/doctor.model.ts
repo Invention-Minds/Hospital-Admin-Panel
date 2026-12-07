@@ -11,6 +11,8 @@ export interface Doctor {
   id: number;  // Optional for new doctors until they are saved
   name: string;
   qualification: string;
+  /** KMC registration no. — printed on prescriptions and visit summaries. */
+  kmcNumber?: string | null;
   departmentId?: number; // New property to link to a department
   departmentName?: string; // Optional nested department object if needed
   phone_number: string;

@@ -9,6 +9,7 @@ import { MessageService } from 'primeng/api';
 import { Router } from '@angular/router';
 import { MhcFormComponent } from "../mhc-form/mhc-form.component";
 import { DownloadOtpService } from '../../shared/download-otp/download-otp.service';
+import { escapeHtml } from '../../shared/security/html-escape';
 
 @Component({
   selector: 'app-mhc-report',
@@ -480,16 +481,16 @@ export class MhcReportComponent {
 
   //     printContent += `
   //       <tr>
-  //         <td>${service.appointmentDate || "-"}</td>
-  //         <td>${service.pnrNumber || "-"}</td>
-  //         <td>${service.firstName} ${service.lastName}</td>
-  //         <td>${service.age || "-"}</td>
-  //         <td>${service.gender || "-"}</td>
-  //         <td>${service.packageName || "-"}</td>
-  //         <td>${service.labTime || "-"}</td>
-  //         <td>${radiologyDetails}</td>
-  //         <td>${consultationDetails}</td>
-  //         <td>${service.total || "-"}</td>
+  //         <td>${escapeHtml(service.appointmentDate || "-")}</td>
+  //         <td>${escapeHtml(service.pnrNumber || "-")}</td>
+  //         <td>${escapeHtml(service.firstName)} ${escapeHtml(service.lastName)}</td>
+  //         <td>${escapeHtml(service.age || "-")}</td>
+  //         <td>${escapeHtml(service.gender || "-")}</td>
+  //         <td>${escapeHtml(service.packageName || "-")}</td>
+  //         <td>${escapeHtml(service.labTime || "-")}</td>
+  //         <td>${escapeHtml(radiologyDetails)}</td>
+  //         <td>${escapeHtml(consultationDetails)}</td>
+  //         <td>${escapeHtml(service.total || "-")}</td>
   //       </tr>
   //     `;
   //   });
@@ -544,12 +545,12 @@ export class MhcReportComponent {
   
     // Add dynamic Radiology columns
     allRadiologyNames.forEach(name => {
-      printContent += `<th>Radiology - ${name}</th>`;
+      printContent += `<th>Radiology - ${escapeHtml(name)}</th>`;
     });
   
     // Add dynamic Consultation columns
     allConsultationNames.forEach(name => {
-      printContent += `<th>Consultation - ${name}</th>`;
+      printContent += `<th>Consultation - ${escapeHtml(name)}</th>`;
     });
   
     printContent += `
@@ -563,13 +564,13 @@ export class MhcReportComponent {
     this.filteredServices.forEach(service => {
       printContent += `
         <tr>
-          <td>${service.appointmentDate || "-"}</td>
-          <td>${service.pnrNumber || "-"}</td>
-          <td>${service.firstName} ${service.lastName}</td>
-          <td>${service.age || "-"}</td>
-          <td>${service.gender || "-"}</td>
-          <td>${service.packageName || "-"}</td>
-          <td>${service.labTime || "-"}</td>
+          <td>${escapeHtml(service.appointmentDate || "-")}</td>
+          <td>${escapeHtml(service.pnrNumber || "-")}</td>
+          <td>${escapeHtml(service.firstName)} ${escapeHtml(service.lastName)}</td>
+          <td>${escapeHtml(service.age || "-")}</td>
+          <td>${escapeHtml(service.gender || "-")}</td>
+          <td>${escapeHtml(service.packageName || "-")}</td>
+          <td>${escapeHtml(service.labTime || "-")}</td>
       `;
   
       // Add Radiology Times
@@ -577,7 +578,7 @@ export class MhcReportComponent {
         const radioService = service.radiologyDetails?.find((rd: any) => rd.radioServiceName === name);
         const waitingTime = radioService ? Number(radioService.waitingTime) : null;
     
-        printContent += `<td>${waitingTime !== null && !isNaN(waitingTime) ? waitingTime.toFixed(1) + " mins" : "-"}</td>`;
+        printContent += `<td>${escapeHtml(waitingTime !== null && !isNaN(waitingTime) ? waitingTime.toFixed(1) + " mins" : "-")}</td>`;
       });
   
       // Add Consultation Times
@@ -585,10 +586,10 @@ export class MhcReportComponent {
         const consultService = service.consultationDetails?.find((cd: any) => cd.department === name);
         const waitingTime = consultService ? Number(consultService.waitingTime) : null;
     
-        printContent += `<td>${waitingTime !== null && !isNaN(waitingTime) ? waitingTime.toFixed(1) + " mins" : "-"}</td>`;
+        printContent += `<td>${escapeHtml(waitingTime !== null && !isNaN(waitingTime) ? waitingTime.toFixed(1) + " mins" : "-")}</td>`;
       });
   
-      printContent += `<td>${service.total || "-"}</td></tr>`;
+      printContent += `<td>${escapeHtml(service.total || "-")}</td></tr>`;
     });
   
     printContent += `</tbody></table></body></html>`;

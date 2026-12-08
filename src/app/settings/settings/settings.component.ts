@@ -261,7 +261,7 @@ therapists: any[] = [];
         },
         (error) => {
           console.error('Error resetting user password:', error);
-          this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to reset password' });
+          this.messageService.add({ severity: 'error', summary: 'Error', detail: error?.error?.error || error?.error?.message || 'Failed to reset password' });
           this.buttonClicked = false;
         }
       );
@@ -369,8 +369,11 @@ createAccount() {
     }
   }, error => {
     if (error.status === 400 || error.status === 409) {
+      // Show the server's own reason (weak password, username taken for this
+      // role, email already linked…). It used to say "username already used"
+      // for every one of them.
       const msg: string = error?.error?.error || '';
-      this.messageService.add({ severity: 'error', summary: 'Error', detail: /department|email/i.test(msg) ? msg : 'This username has already been used.' });
+      this.messageService.add({ severity: 'error', summary: 'Error', detail: msg || 'Could not create the account. Please check the details.' });
       this.buttonClicked = false;
     }
     else{
@@ -386,7 +389,9 @@ validateInputs(): void {
   
   // Validate username using regex and validate password length
   const isUsernameValid = usernameRegex.test(this.username);
-  const isPasswordValid = this.password.length >= 6;
+  // Same rule as the server (passwordPolicyError): 8+ characters with at least
+  // one letter and one number — a phone number alone is rejected.
+  const isPasswordValid = this.password.length >= 8 && /[A-Za-z]/.test(this.password) && /\d/.test(this.password);
 
   // Update the form validity state
   // this.isFormValid = isUsernameValid && isPasswordValid;
@@ -400,7 +405,7 @@ validateInputs(): void {
   }
 
   if (!isPasswordValid) {
-    this.passwordErrorMessage = 'Password must be at least 6 characters long.';
+    this.passwordErrorMessage = 'Password must be at least 8 characters, with at least one letter and one number.';
   } else {
     this.passwordErrorMessage = ''; // Clear the error message if valid
   }
@@ -419,10 +424,19 @@ validateEmployeeID():void {
 validPasswords(): void {
   const usernameRegex = /^[a-zA-Z]+_(admin|subadmin|superadmin|doctor)@rashtrotthana$/;
   
+  // Same rule as the server (passwordPolicyError): 8+ characters with at least
+  // one letter and one number. Shown once the user starts typing.
+  const meetsPolicy = (pw: string) => pw.length >= 8 && /[A-Za-z]/.test(pw) && /\d/.test(pw);
+  const policyMsg = this.newPassword && !meetsPolicy(this.newPassword)
+    ? 'Password must be at least 8 characters, with at least one letter and one number.'
+    : '';
+  this.passwordErrorMessage = policyMsg;
+  this.passwordErrorMessageinReset = policyMsg;
+
   // Validate username using regex and validate password length
   if(this.role === 'super_admin'){
 
-    const isPasswordValid = this.newPassword.length >= 6 && this.confirmPassword.length >= 6;
+    const isPasswordValid = meetsPolicy(this.newPassword) && meetsPolicy(this.confirmPassword);
 
     // Update the form validity state
     this.isUserNameValid = !this.employeeId
@@ -443,7 +457,7 @@ validPasswords(): void {
   }
   else{
 
-    const isPasswordValid = this.newPassword.length >= 6 && this.confirmPassword.length >= 6;
+    const isPasswordValid = meetsPolicy(this.newPassword) && meetsPolicy(this.confirmPassword);
     this.isUserNameValid = !this.employeeId
 
     // Update the form validity state
@@ -497,7 +511,7 @@ resetPassword() {
 
   }, error => {
     console.error('Error resetting password', error);
-    this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to reset the password' });
+    this.messageService.add({ severity: 'error', summary: 'Error', detail: error?.error?.error || error?.error?.message || 'Failed to reset the password' });
     this.buttonClicked = false;
   });
 }

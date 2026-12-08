@@ -99,7 +99,7 @@
                 </div>  -->
       <div class="password-container">
         <input [type]="isNewPasswordVisible ? 'text' : 'password'" class="input-field" [(ngModel)]="newPassword"
-          placeholder="New Password" (ngModelChange)="validPasswords()" required minlength="6">
+          placeholder="New Password" (ngModelChange)="validPasswords()" required minlength="8">
         <img [src]="isNewPasswordVisible? '/not-show.png': '/show-password.png'" alt="Show Password" class="eye-icon"
           (click)="toggleNewPasswordVisibility()">
       </div>
@@ -108,11 +108,10 @@
       <!-- Password Input -->
       <div class="password-container">
         <input [type]="isConfirmPasswordVisible ? 'text' : 'password'" class="input-field" [(ngModel)]="confirmPassword"
-          placeholder="Confirm New Password" (ngModelChange)="validPasswords()" required minlength="6">
+          placeholder="Confirm New Password" (ngModelChange)="validPasswords()" required minlength="8">
         <img [src]="isConfirmPasswordVisible? '/not-show.png': '/show-password.png'" alt="Show Password"
           class="eye-icon" (click)="toggleConfirmPasswordVisibility()">
       </div>
-      <div *ngIf="passwordErrorMessage" class="error-message">{{ passwordErrorMessage }}</div>
     </div>
     <div *ngIf="currentUserRole !== 'super_admin' && currentUserRole !== 'admin'">
       <button class="save-button" (click)="resetPassword()" [disabled]="buttonClicked || !isFormValid">Reset
@@ -143,7 +142,7 @@
     <!-- New Password Input Fields -->
     <div *ngIf="currentUserRole === 'super_admin' || currentUserRole === 'admin'" class="password-container">
       <input [type]="isNewPasswordVisible ? 'text' : 'password'" class="input-field" [(ngModel)]="newPassword"
-        placeholder="New Password" (ngModelChange)="validPasswords()" required minlength="6">
+        placeholder="New Password" (ngModelChange)="validPasswords()" required minlength="8">
       <img [src]="isNewPasswordVisible ? '/not-show.svg' : '/show-password.svg'" alt="Show Password" class="eye-icon"
         (click)="toggleNewPasswordVisibility()">
     </div>
@@ -151,11 +150,10 @@
 
     <div *ngIf="currentUserRole === 'super_admin' || currentUserRole === 'admin'" class="password-container">
       <input [type]="isConfirmPasswordVisible ? 'text' : 'password'" class="input-field" [(ngModel)]="confirmPassword"
-        placeholder="Confirm New Password" (ngModelChange)="validPasswords()" required minlength="6">
+        placeholder="Confirm New Password" (ngModelChange)="validPasswords()" required minlength="8">
       <img [src]="isConfirmPasswordVisible ? '/not-show.svg' : '/show-password.svg'" alt="Show Password"
         class="eye-icon" (click)="toggleConfirmPasswordVisibility()">
     </div>
-    <div *ngIf="passwordErrorMessageinReset" class="error-message">{{ passwordErrorMessageinReset }}</div>
 
     <!-- Button to Reset Password for Super Admin -->
     <div *ngIf="currentUserRole === 'super_admin' || currentUserRole === 'admin'">
@@ -258,11 +256,12 @@
         </div>
         <div class="password-container floating-label">
           <input [type]="isCreatePasswordVisible ? 'text' : 'password'" id="password" name="password" placeholder=" "
-            [(ngModel)]="password" required minlength="6" (ngModelChange)="validateInputs()" />
+            [(ngModel)]="password" required minlength="8" (ngModelChange)="validateInputs()" />
           <label for="password">Password*</label>
           <img [src]="isCreatePasswordVisible ? '/not-show.svg' : '/show-password.svg'" alt="Show Password"
             class="eye-icon" (click)="toggleCreatePasswordVisibility()" />
         </div>
+        <div *ngIf="passwordErrorMessage" class="error-message">{{ passwordErrorMessage }}</div>
       </div>
     </div>
 
@@ -327,7 +326,7 @@
           <div class="password-container floating-label">
             <input [type]="isCreatePasswordVisible ? 'text' : 'password'"
               id="password" name="password" placeholder=" "
-              [(ngModel)]="password" required minlength="6"
+              [(ngModel)]="password" required minlength="8"
               (ngModelChange)="validateInputs()" />
             <label for="password">Password*</label>
             <img [src]="isCreatePasswordVisible ? '/not-show.svg' : '/show-password.svg'" alt="Show Password"
@@ -349,7 +348,7 @@
   
           <div class="password-container floating-label">
             <input [type]="isCreatePasswordVisible ? 'text' : 'password'" id="password" name="password" placeholder=" "
-              [(ngModel)]="password" required minlength="6" (ngModelChange)="validateInputs()" />
+              [(ngModel)]="password" required minlength="8" (ngModelChange)="validateInputs()" />
             <label for="password">Password*</label>
             <img [src]="isCreatePasswordVisible ? '/not-show.svg' : '/show-password.svg'" alt="Show Password"
               class="eye-icon" (click)="toggleCreatePasswordVisibility()" />
@@ -383,7 +382,7 @@
         </div>
         <div class="password-container floating-label">
           <input [type]="isCreatePasswordVisible ? 'text' : 'password'" id="password" name="password" placeholder=" "
-            [(ngModel)]="password" required minlength="6" (ngModelChange)="validateInputs()" />
+            [(ngModel)]="password" required minlength="8" (ngModelChange)="validateInputs()" />
           <label for="password">Password*</label>
           <img [src]="isCreatePasswordVisible ? '/not-show.svg' : '/show-password.svg'" alt="Show Password"
             class="eye-icon" (click)="toggleCreatePasswordVisibility()" />

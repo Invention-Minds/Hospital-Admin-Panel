@@ -4,6 +4,12 @@ import { FormsModule } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { DownloadOtpService, PictureCaptcha } from './download-otp.service';
 
+// Picture puzzle on every download. Switched OFF for now — the email OTP
+// (60-minute grant) and the reason are still required. Set to true to bring it
+// back; the backend has the same flag (DOWNLOAD_CAPTCHA_ENABLED in
+// download-otp.routes.ts) — flip both together. Puzzle code below is kept intact.
+export const DOWNLOAD_CAPTCHA_ENABLED = false;
+
 @Component({
   selector: 'app-download-otp-dialog',
   standalone: true,
@@ -32,7 +38,8 @@ import { DownloadOtpService, PictureCaptcha } from './download-otp.service';
           </div>
         </form>
       } @else {
-        <p class="dotp__step">{{ needsOtp ? 'Step 2 of 2 · ' : '' }}Picture check and reason</p>
+        <p class="dotp__step">{{ needsOtp ? 'Step 2 of 2 · ' : '' }}{{ captchaEnabled ? 'Picture check and reason' : 'Reason' }}</p>
+        @if (captchaEnabled) {
         <div class="dotp__prompt">
           <span>{{ captcha?.prompt || 'Loading picture…' }}</span>
           <button type="button" class="dotp__icon" title="New picture" aria-label="Load a new picture" (click)="loadCaptcha()">
@@ -54,6 +61,7 @@ import { DownloadOtpService, PictureCaptcha } from './download-otp.service';
             <div class="dotp__grid-ph"><i class="pi pi-spin pi-spinner"></i></div>
           }
         </div>
+        }
         @if (error) { <p class="dotp__error">{{ error }}</p> }
         <form (ngSubmit)="submitAuthorize()" #g="ngForm">
           <label class="dotp__label" for="dotp-reason">Reason for this download *</label>
@@ -62,7 +70,7 @@ import { DownloadOtpService, PictureCaptcha } from './download-otp.service';
           <div class="dotp__actions">
             <span class="dotp__spacer"></span>
             <button type="button" class="dotp__btn dotp__btn--ghost" (click)="ref.close(false)">Cancel</button>
-            <button type="submit" class="dotp__btn" [disabled]="!g.valid || busy || !captcha || selected.size === 0">{{ busy ? 'Checking…' : 'Download' }}</button>
+            <button type="submit" class="dotp__btn" [disabled]="!g.valid || busy || (captchaEnabled && (!captcha || selected.size === 0))">{{ busy ? 'Checking…' : 'Download' }}</button>
           </div>
         </form>
       }
@@ -105,6 +113,7 @@ import { DownloadOtpService, PictureCaptcha } from './download-otp.service';
   `],
 })
 export class DownloadOtpDialogComponent implements OnInit {
+  readonly captchaEnabled = DOWNLOAD_CAPTCHA_ENABLED;
   phase: 'otp' | 'authorize' = 'otp';
   needsOtp = false;
   otp = '';
@@ -157,7 +166,7 @@ export class DownloadOtpDialogComponent implements OnInit {
   private toAuthorize(): void {
     this.phase = 'authorize';
     this.error = '';
-    this.loadCaptcha();
+    if (this.captchaEnabled) this.loadCaptcha();
   }
 
   loadCaptcha(): void {
@@ -182,7 +191,7 @@ export class DownloadOtpDialogComponent implements OnInit {
     this.error = '';
     try {
       const downloadRef = await this.svc.authorize({
-        captchaId: this.captcha!.captchaId,
+        captchaId: this.captcha?.captchaId ?? '',
         captchaAnswer: [...this.selected],
         reason: this.reason.trim(),
         label: this.data.label,
@@ -198,7 +207,7 @@ export class DownloadOtpDialogComponent implements OnInit {
         this.sendOtp();
         return;
       }
-      this.loadCaptcha(); // captchas are single use
+      if (this.captchaEnabled) this.loadCaptcha(); // captchas are single use
     }
   }
 }

@@ -189,7 +189,6 @@ export class LoginComponent implements OnInit {
   }
 
   private onLoginSuccess(response: any) {
-        console.log('Login successful:', response);
         // response = response;
         // Navigate to the desired route upon successful login
         if (response.user.employeeId) {

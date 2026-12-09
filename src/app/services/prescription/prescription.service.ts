@@ -15,6 +15,11 @@ export class PrescriptionService {
     return this.http.post(`${this.baseUrl}`, prescription);
   }
 
+  /** The prescribing doctor corrects today's prescription (replaces its medicines). */
+  updatePrescription(prescriptionId: string, body: { tablets: any[] }) {
+    return this.http.put(`${this.baseUrl}/${encodeURIComponent(prescriptionId)}`, body);
+  }
+
   // Optional: Fetch previous Rx
   getPreviousPrescriptions(prn: string) {
     return this.http.get(`${this.baseUrl}/?prn=${prn}`);

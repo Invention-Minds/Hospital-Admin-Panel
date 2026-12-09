@@ -11,6 +11,11 @@
     </div>
   </div>
 
+  <div class="edit-banner" *ngIf="editingPrescriptionId">
+    <span>✎ Editing prescription <b>{{ editingPrescriptionId }}</b> — changes here update it.</span>
+    <button type="button" class="edit-cancel" (click)="cancelEdit()">+ New prescription</button>
+  </div>
+
   <div class="header-row rx-header">
     <button type="button" class="add-btn" (click)="addTablet()">Add +</button>
     <span class="column">Generic name</span>
@@ -139,7 +144,7 @@
       </div>
       <div class="actions">
         <button type="button" (click)="save()" class="save-button" [disabled]="isButtonLoading">
-          {{ isButtonLoading ? 'Saving…' : 'Save' }}
+          {{ isButtonLoading ? 'Saving…' : (editingPrescriptionId ? 'Update' : 'Save') }}
         </button>
         <button type="button" [disabled]="!saved" (click)="saved && print()" class="save-button">Print</button>
       </div>
@@ -302,7 +307,11 @@
     </div>
     <div class="tablet-rows-wrapper-past">
       <div class="prescription-block" *ngFor="let p of pastPrescriptions">
-        <div class="prescription-header">{{ p.prescribedDate | date:'dd-MM-yyyy' }} · {{ p.prescribedBy }}</div>
+        <div class="prescription-header">
+          {{ p.prescribedDate | date:'dd-MM-yyyy' }} · {{ p.prescribedBy }}
+          <button type="button" class="edit-rx-btn" *ngIf="canEditPrescription(p)" (click)="editPrescription(p)"
+                  title="Correct today's prescription">✎ Edit</button>
+        </div>
         <div class="header-row">
           <span class="column column-w-19">Generic</span>
           <span class="column column-w-19">Brand</span>

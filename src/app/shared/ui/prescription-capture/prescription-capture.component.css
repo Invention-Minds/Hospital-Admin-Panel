@@ -156,3 +156,18 @@
 .qty-cell { display: flex; align-items: center; gap: 4px; width: 100%; box-sizing: border-box; }
 .qty-cell input { flex: 1 1 auto; min-width: 0; }
 .qty-cell select { flex: 0 0 auto; width: 58px; }
+
+/* Editing a saved prescription */
+.edit-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 6px 0 8px; padding: 8px 12px; border-radius: 8px;
+  background: #fff7e6; border: 1px solid #f5c26b; color: #7a4b00; font-size: 13px;
+}
+.edit-cancel {
+  border: 1px solid #d9a441; background: #fff; color: #7a4b00; border-radius: 6px;
+  padding: 4px 12px; cursor: pointer; font-size: 12.5px;
+}
+.edit-rx-btn {
+  margin-left: 10px; border: 1px solid #5882c1; background: #eef3fc; color: #1e3a6b;
+  border-radius: 6px; padding: 2px 10px; cursor: pointer; font-size: 12px;
+}

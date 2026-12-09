@@ -862,6 +862,65 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
       error: () => this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to fetch previous prescription.' }),
     });
   }
+  // ─── Editing a saved prescription ────────────────────────────────────────
+  // The prescribing doctor can correct today's prescription. The server checks
+  // who wrote it; this only decides where the Edit button shows.
+  editingPrescriptionId: string | null = null;
+
+  private normName(n: any): string {
+    return String(n ?? '').toLowerCase().replace(/^\s*dr\b\.?/, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  canEditPrescription(p: any): boolean {
+    return !!p?.prescriptionId && p.prescribedDate === this.today
+      && !!this.normName(this.doctorName) && this.normName(p.prescribedBy) === this.normName(this.doctorName);
+  }
+
+  /** Load a saved prescription's medicines into the form; Save then updates it. */
+  editPrescription(p: any): void {
+    this.tablets.clear();
+    this.filteredBrandOptions = [];
+    this.filteredBrandNames = [];
+    this.showBrandSuggestions = [];
+    this.brandPopupPos = [];
+    this.resetGenericSuggestionState('tablets');
+    for (const t of p.tablets ?? []) {
+      this.tablets.push(this.fb.group({
+        genericName: [t.genericName ?? ''], brandName: [t.brandName ?? ''],
+        frequency: [t.frequency ?? ''], duration: [t.duration ?? ''],
+        instructions: [t.instructions ?? ''], quantity: [t.quantity ?? ''],
+        quantityUnit: [t.quantityUnit || 'nos'], isFavorite: [false],
+        // A saved value that isn't in the dropdown shows as typed text.
+        freqCustom: [!!t.frequency && !this.frequencyOptions.includes(t.frequency)],
+        durCustom: [!!t.duration && !this.durationOptions.includes(t.duration)],
+        instrCustom: [!this.isStdInstruction(t.instructions)],
+      }));
+      const brands = this.allTablets.filter((x: any) => x.genericName === t.genericName).map((x: any) => x.brandName);
+      this.filteredBrandOptions.push(brands);
+      this.filteredBrandNames.push([]);
+    }
+    if (this.tablets.length === 0) this.addTablet();
+    this.favoriteSet.clear();
+    this.editingPrescriptionId = p.prescriptionId;
+    this.saved = false;
+    this.showPastRx = false;
+    this.messageService.add({ severity: 'info', summary: 'Editing', detail: `Editing ${p.prescriptionId} — change the medicines and press Save.` });
+  }
+
+  /** Clear the form for a separate prescription ("New prescription" / Cancel). */
+  cancelEdit(): void {
+    this.editingPrescriptionId = null;
+    this.saved = false;
+    this.selectPrescriptionPrint = [];
+    this.tablets.clear();
+    this.filteredBrandOptions = [];
+    this.filteredBrandNames = [];
+    this.showBrandSuggestions = [];
+    this.brandPopupPos = [];
+    this.resetGenericSuggestionState('tablets');
+    this.addTablet();
+  }
+
   selectPrescription(p: any): void {
     this.selectedPrescriptionId = p.prescriptionId;
     this.selectedPrescription = p;
@@ -882,12 +941,32 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
       }),
     };
     this.isButtonLoading = true;
+    if (this.editingPrescriptionId) {
+      const id = this.editingPrescriptionId;
+      this.prescriptionService.updatePrescription(id, { tablets: payload.tablets }).subscribe({
+        next: (response: any) => {
+          this.messageService.add({ severity: 'success', summary: 'Updated', detail: `Prescription ${id} updated.` });
+          this.selectPrescriptionPrint = [response?.data];
+          this.isButtonLoading = false;
+          this.saved = true;
+          // Stay on this prescription — another Update corrects it again.
+        },
+        error: (err: any) => {
+          this.isButtonLoading = false;
+          this.messageService.add({ severity: 'error', summary: 'Error', detail: err?.error?.message || 'Failed to update prescription!' });
+        },
+      });
+      return;
+    }
     this.prescriptionService.createPrescription(payload).subscribe({
       next: (response: any) => {
         this.messageService.add({ severity: 'success', summary: 'Success', detail: 'Prescription saved successfully!' });
         this.selectPrescriptionPrint = [response?.data];
         this.isButtonLoading = false;
         this.saved = true;
+        // The rows stay on screen — further changes must correct THIS
+        // prescription, not save a second one. "New prescription" starts fresh.
+        this.editingPrescriptionId = response?.data?.prescriptionId ?? null;
         // Persist any starred rows as favorites (same as consulting notes).
         const favPayload = (this.form.value.tablets || [])
           .filter((t: any) => t.isFavorite)

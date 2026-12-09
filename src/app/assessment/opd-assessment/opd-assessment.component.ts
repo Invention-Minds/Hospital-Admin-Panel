@@ -604,7 +604,8 @@ loadAssessment(appointmentId: number) {
           this.isSubmitting = false;
           this.messageService.add({ severity: 'success', summary: 'Updated', detail: 'Assessment updated successfully' });
           this.saved.emit(res);  // 🟢 Emit updated data
-          this.dispatchInvestigationOrder(() => this.close.emit()); // place lab/radiology order, then close
+          // Stay open so Print / WhatsApp work straight away; the Close button leaves.
+          this.dispatchInvestigationOrder(() => {});
         },
         error: (err) => {
           this.isSubmitting = false;
@@ -623,7 +624,8 @@ loadAssessment(appointmentId: number) {
           }
           this.messageService.add({ severity: 'success', summary: 'Created', detail: 'Assessment saved successfully' });
           this.saved.emit(res);  // 🟢 Emit new record
-          this.dispatchInvestigationOrder(() => this.close.emit()); // place lab/radiology order, then close
+          // Stay open so Print / WhatsApp work straight away; the Close button leaves.
+          this.dispatchInvestigationOrder(() => {});
         },
         error: (err) => {
           this.isSubmitting = false;
@@ -648,6 +650,9 @@ loadAssessment(appointmentId: number) {
     this.appointmentService.createOrder(payload).subscribe({
       next: () => {
         this.messageService.add({ severity: 'success', summary: 'Investigation', detail: 'Investigation order placed' });
+        // The form stays open after Submit — clear the ticks so a second
+        // Submit doesn't order the same tests again.
+        this.investigationOrderComp?.clearSelection();
         done();
       },
       error: () => {

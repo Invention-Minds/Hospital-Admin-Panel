@@ -430,7 +430,7 @@
       [doctorId]="doctor?.id"
       [appointment]="selectedAppointment"
       [showOphthalmology]="isOphthalmologyDept"
-      (close)="showOpdModal = false"
+      (close)="closeOpdForm()"
       (saved)="onAssessmentSaved($event)">
     </app-opd-assessment>
     </div>

@@ -351,8 +351,12 @@ export class TodayConsultationsComponent {
 
   onAssessmentSaved(savedData: any) {
     console.log('✅ OPD assessment saved/updated:', savedData);
+    // The form stays open after saving so the doctor can Print / WhatsApp
+    // straight away; it closes from its own Close button (closeOpdForm).
+  }
+
+  closeOpdForm() {
     this.showOpdModal = false;
-    // Optionally refresh appointment list
     this.fetchAppointments(this.doctorId);
   }
 

@@ -136,6 +136,12 @@
     align-items: center;
     gap: 10px;
   }
+  /* Back to the list — neutral, so it doesn't read as another action on the note. */
+  .close-btn {
+    background-color: #fff;
+    color: #475569;
+    border: 1.5px solid #cbd5e1;
+  }
   /* Send to patient on WhatsApp — secondary action, outlined so it doesn't
      compete with Submit (green) or Print (navy). Declared after .print-button,
      whose layout it shares. */

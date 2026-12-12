@@ -28,6 +28,8 @@ import {
   NoteTemplate,
   NoteTemplateService,
 } from '../../../services/note-template.service';
+import { OpdAssessmentsService } from '../../../services/opd-assessment/opd-assessments.service';
+import { followUpShortLabel } from '../../../shared/opd/followup-vaccination';
 
 /** Viewport coordinates for a position:fixed suggestion list. */
 interface SuggestPos {
@@ -141,6 +143,7 @@ export class TodayConsultationsComponent {
     private noteTemplateService: NoteTemplateService,
     private alertSvc: AlertService,
     private downloadOtp: DownloadOtpService,
+    private opdAssessments: OpdAssessmentsService,
     private recipientsSvc: NotificationRecipientService,
   ) {
     this.form = this.fb.group({
@@ -208,8 +211,8 @@ export class TodayConsultationsComponent {
   doctorId: number = 0;
   estimationStatus: string = 'planned';
   searchOptions = [
+    // No phone search — doctors don't work with patients' contact details.
     { label: 'Patient Name', value: 'patientName' },
-    { label: 'Phone Number', value: 'phoneNumber' }
   ];
   closeOpdAppointments: Appointment[] = []
   isDesktopView: boolean = true;
@@ -353,6 +356,42 @@ export class TodayConsultationsComponent {
     console.log('✅ OPD assessment saved/updated:', savedData);
     // The form stays open after saving so the doctor can Print / WhatsApp
     // straight away; it closes from its own Close button (closeOpdForm).
+
+    // Follow-up chosen in the note → flag the appointment + send the existing
+    // reminder once (skipped when it is already a follow-up), and label the button.
+    const apptId = Number(savedData?.appointmentId);
+    if (!apptId) return;
+    const appointment: any = this.confirmedAppointments?.find((a: any) => a.id === apptId);
+    if (savedData?.followUp) {
+      this.followUpByAppt[apptId] = savedData.followUp;
+      if (appointment && !appointment.isfollowup && appointment.type !== 'followUp') {
+        this.followUp(appointment);
+      }
+    } else {
+      delete this.followUpByAppt[apptId];
+    }
+  }
+
+  /** Follow-up chosen on each appointment's OPD note, keyed by appointment id. */
+  followUpByAppt: Record<number, string> = {};
+
+  /** Button text: "Review: 1 week (19 Dec)" when the OPD note has a follow-up. */
+  followUpButtonLabel(appointment: any): string {
+    const f = this.followUpByAppt[appointment?.id];
+    return f ? followUpShortLabel(f, appointment.date) : 'Followup';
+  }
+
+  private loadFollowUpLabels(): void {
+    const ids = (this.confirmedAppointments || []).map((a: any) => a.id).filter((id: any) => !!id);
+    if (!ids.length) { this.followUpByAppt = {}; return; }
+    this.opdAssessments.getFollowUps(ids).subscribe({
+      next: (rows) => {
+        const map: Record<number, string> = {};
+        for (const r of rows || []) map[r.appointmentId] = r.followUp;
+        this.followUpByAppt = map;
+      },
+      error: (err) => console.error('Error loading follow-ups', err),
+    });
   }
 
   closeOpdForm() {
@@ -558,6 +597,7 @@ export class TodayConsultationsComponent {
         this.applySortWithPriority();
         this.filterAppointmentsByDate(new Date());
         this.mergeTodayPriorities();   // overlay any in-memory priorities
+        this.loadFollowUpLabels();
         this.isLoading = false;
       },
       (error) => {
@@ -2609,7 +2649,11 @@ export class TodayConsultationsComponent {
   }
 
 
+  /** Visit-summary print in progress — the print icon becomes a spinner. */
+  printingSummary = false;
+
   async printVisitSummary(data: any) {
+    if (this.printingSummary) return;
     const id = data?.id;
     if (!id) {
       this.messageService.add({ severity: 'warn', summary: 'Missing info', detail: 'Visit not found.' });
@@ -2619,9 +2663,14 @@ export class TodayConsultationsComponent {
 
     // Same PDF the patient gets on WhatsApp, built on the server in the doctor
     // mobile app's design. Stamped with the Download ID like other downloads.
+    this.printingSummary = true;
     this.appointmentService.getVisitSummaryPdf(id).subscribe({
-      next: (blob: Blob) => openServerPdf(blob, `VisitSummary_${data.date}.pdf`),
+      next: async (blob: Blob) => {
+        try { await openServerPdf(blob, `VisitSummary_${data.date}.pdf`); }
+        finally { this.printingSummary = false; }
+      },
       error: async (err: any) => {
+        this.printingSummary = false;
         const detail = await serverPdfErrorMessage(err, 'Could not load the visit summary.');
         this.messageService.add({ severity: 'error', summary: 'Error', detail });
       },
@@ -2982,7 +3031,7 @@ export class TodayConsultationsComponent {
             }
           },
           {
-            text: 'Prescribed By: ' + p.prescribedBy + ' | ' + p.prescribedDate + ' | ' + 'KMC#' + p.prescribedByKMC,
+            text: 'Prescribed By: ' + p.prescribedBy + ' | ' + p.prescribedDate + ' | ' + 'Medical Reg. No: ' + p.prescribedByKMC,
             margin: [0, 5, 0, 10],
             alignment: 'right',
             fontSize: 10,

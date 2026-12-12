@@ -76,8 +76,8 @@ export class PastConsultationsComponent {
   isDesktopView: boolean = true;
 
   searchOptions = [
+    // No phone search — doctors don't work with patients' contact details.
     { label: 'Patient Name', value: 'patientName' },
-    { label: 'Phone Number', value: 'phoneNumber' }
   ];
 
   @HostListener('window:resize', ['$event'])

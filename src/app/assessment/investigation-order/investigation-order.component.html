@@ -45,7 +45,12 @@
 
   <!-- Previously ordered (read-only) — prior orders for this patient -->
   <div class="prior-orders" *ngIf="priorOrders.length">
-    <div class="prior-header">Previously ordered</div>
+    <button type="button" class="prior-header" [class.open]="showPriorOrders"
+            [attr.aria-expanded]="showPriorOrders" (click)="showPriorOrders = !showPriorOrders">
+      <span>Previously ordered ({{ priorOrders.length }})</span>
+      <span class="prior-chevron" aria-hidden="true">▾</span>
+    </button>
+    <ng-container *ngIf="showPriorOrders">
     <div class="prior-order" *ngFor="let o of priorOrders">
       <div class="prior-meta">
         <span class="prior-date">{{ o.date || (o.createdAt | date: 'dd MMM yyyy') }}</span>
@@ -55,6 +60,7 @@
       <div class="prior-line" *ngIf="orderRadiologyNames(o)"><strong>Radiology:</strong> {{ orderRadiologyNames(o) }}</div>
       <div class="prior-line" *ngIf="o.remarks"><strong>Remarks:</strong> {{ o.remarks }}</div>
     </div>
+    </ng-container>
   </div>
 
   <ng-container *ngIf="!loading && !catalogEmpty">

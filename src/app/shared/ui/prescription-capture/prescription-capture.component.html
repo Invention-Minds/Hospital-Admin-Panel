@@ -129,7 +129,7 @@
           </ng-template>
 
           <div class="qty-cell">
-            <input formControlName="quantity" type="number" min="0" [placeholder]="tab.get('quantityUnit')?.value === 'nos' ? 'Qty' : tab.get('quantityUnit')?.value" />
+            <input formControlName="quantity" type="number" min="0" (input)="onQuantityInput(i)" title="Calculated from frequency × duration — type to change it" [placeholder]="tab.get('quantityUnit')?.value === 'nos' ? 'Qty' : tab.get('quantityUnit')?.value" />
             <select formControlName="quantityUnit" (change)="computeQuantity(i)" title="Quantity unit">
               <option *ngFor="let u of quantityUnits" [value]="u">{{ u }}</option>
             </select>

@@ -46,7 +46,10 @@
                     <div (click)="toggleView('services', date.date, date.notes?.id)"><img src="patient-arrow.svg"> Investigation Requisition</div>
                     <div (click)="toggleView('prescription', date.date, date.notes?.id)"><img src="patient-arrow.svg"> Prescription</div>
                     <div (click)="toggleView('eye', date.date, date.notes?.id)"><img src="patient-arrow.svg"> Eye Record</div>
-                    <div (click)="printVisitSummary(date.date, date.notes?.id)"><img src="patient-arrow.svg">Print Full OPD Summary</div>
+                    <div (click)="printVisitSummary(date.date, date.notes?.id)" [class.is-printing]="printing">
+                        <span class="print-spin" *ngIf="printing" aria-hidden="true"></span>
+                        <img *ngIf="!printing" src="patient-arrow.svg">{{ printing ? 'Preparing PDF…' : 'Print Full OPD Summary' }}
+                    </div>
                 </div>
             </div>
         </div>
@@ -493,7 +496,7 @@
                 </table>
                 <div>
                     <p>Doctor: {{prescription.prescribedBy}}</p>
-                    <p>KMC#: {{prescription.prescribedByKMC}}</p>
+                    <p>Medical Reg. No: {{prescription.prescribedByKMC}}</p>
                     <p>Date: {{prescription.prescribedDate}}</p>
                   </div>
             </div>

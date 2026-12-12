@@ -2059,6 +2059,18 @@ font-style: normal;
 font-weight: 400;
 line-height: normal;
 }
+/* Visit-summary print in progress — takes the print icon's place (same 40px red tile). */
+.print-spin-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; border-radius: 10px; background-color: #D20006;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); vertical-align: middle;
+}
+.print-spin-icon::after {
+  content: ""; width: 18px; height: 18px; border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.4); border-top-color: #fff;
+  animation: print-spin 0.7s linear infinite;
+}
+@keyframes print-spin { to { transform: rotate(360deg); } }
 .print{
   border-radius: 10px; /* Rounded edges */
   background-color: #D20006;

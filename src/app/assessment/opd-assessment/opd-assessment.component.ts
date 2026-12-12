@@ -18,6 +18,9 @@ import {
   keepHeadingsWithContent,
   OPD_ASSESSMENT_PDF_STYLES,
 } from '../../shared/pdf/opd-assessment-pdf';
+import {
+  FOLLOW_UP_CUSTOM, FOLLOW_UP_OPTIONS, VACCINE_GROUPS, VaccinationEntry, followUpPrintText, parseVaccinations, vaccineAge,
+} from '../../shared/opd/followup-vaccination';
 import { VoiceOpdService } from '../../services/voice-opd/voice-opd.service';
 import { openServerPdf, serverPdfErrorMessage } from '../../shared/pdf/open-server-pdf';
 import {
@@ -241,8 +244,63 @@ export class OpdAssessmentComponent {
       staffEmpId: '',
       doctorName: '',
       kmcNo: '',
-      doctorSign: ''
+      doctorSign: '',
+      followUp: '',
     };
+    this.setFollowUpChoice('');
+    this.vaccinations = [];
+  }
+
+  // ─── Follow-up / Review + Vaccination (end of the note) ─────────────────
+  readonly followUpOptions = FOLLOW_UP_OPTIONS;
+  readonly followUpCustom = FOLLOW_UP_CUSTOM;
+  readonly vaccineGroups = VACCINE_GROUPS;
+  /** Dropdown value: one of followUpOptions, 'Custom', or '' (none). */
+  followUpChoice = '';
+  followUpCustomText = '';
+  vaccinations: VaccinationEntry[] = [];
+
+  private setFollowUpChoice(saved: string | null | undefined): void {
+    const v = (saved ?? '').trim();
+    if (!v) { this.followUpChoice = ''; this.followUpCustomText = ''; }
+    else if ((FOLLOW_UP_OPTIONS as readonly string[]).includes(v)) { this.followUpChoice = v; this.followUpCustomText = ''; }
+    else { this.followUpChoice = FOLLOW_UP_CUSTOM; this.followUpCustomText = v; }
+  }
+
+  /** The follow-up value saved on the note ('' = none). */
+  get followUpValue(): string {
+    return this.followUpChoice === FOLLOW_UP_CUSTOM ? this.followUpCustomText.trim() : this.followUpChoice;
+  }
+
+  /** "on 19 Dec 2026" hint under the dropdown. */
+  get followUpHint(): string {
+    return followUpPrintText(this.followUpValue, this.formData?.date || null);
+  }
+
+  addVaccination(): void {
+    this.vaccinations = [...this.vaccinations, { vaccine: '', age: null, givenOn: this.todayIso() }];
+  }
+
+  /** Age column follows the vaccine picked (its group on the immunisation card). */
+  onVaccineChange(v: VaccinationEntry): void {
+    v.age = vaccineAge(v.vaccine) || null;
+  }
+
+  /** Rows to save: named vaccines only; Signature = the note's doctor where not already set. */
+  private vaccinationsForSave(): VaccinationEntry[] {
+    const doctor = (this.formData?.doctorName || '').trim() || null;
+    return this.vaccinations
+      .filter((v) => v.vaccine)
+      .map((v) => ({ ...v, age: v.age || vaccineAge(v.vaccine) || null, signedBy: v.signedBy || doctor }));
+  }
+
+  removeVaccination(i: number): void {
+    this.vaccinations = this.vaccinations.filter((_, idx) => idx !== i);
+  }
+
+  private todayIso(): string {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
   onHandWrittenSaved(value: string, current: string) {
     console.log('Saved handwriting for:', current);
@@ -385,7 +443,11 @@ loadAssessment(appointmentId: number) {
 
           doctorName: data.doctorName || '',
           kmcNo: data.kmcNo || '',
+
+          followUp: data.followUp || '',
         };
+        this.setFollowUpChoice(data.followUp);
+        this.vaccinations = parseVaccinations(data.vaccinations);
 
         // Adopt any templated path saved on this assessment so the picker
         // pre-selects + the renderer pre-fills.
@@ -592,6 +654,8 @@ loadAssessment(appointmentId: number) {
     this.isSubmitting = true;
     this.formData.age = this.formData.age.toString()
     this.formData.appointmentId = this.appointmentId;
+    this.formData.followUp = this.followUpValue || null;
+    this.formData.vaccinations = this.vaccinationsForSave();
     // Templated path — bake the picker selection + value map into the payload.
     // Backend snapshots the field defs into templatedValues at save-time.
     if (this.selectedTemplateId) {
@@ -824,10 +888,18 @@ loadAssessment(appointmentId: number) {
         },
       });
   }
+  /** Print in progress — spinner on the button + overlay; blocks double clicks. */
+  printing = false;
+
   async printAssessment() {
+    if (this.printing) return;
     // Eye-department visits keep the full assessment print: the consultation
     // summary design has no ophthalmology section, so it would drop the eye findings.
-    if (this.showOphthalmology) return this.printAssessmentLegacy();
+    if (this.showOphthalmology) {
+      this.printing = true;
+      try { await this.printAssessmentLegacy(); } finally { this.printing = false; }
+      return;
+    }
 
     // Everyone else prints the consultation summary — the same PDF the patient
     // gets on WhatsApp and the doctor mobile app sends — built on the server
@@ -837,9 +909,14 @@ loadAssessment(appointmentId: number) {
       return;
     }
     if (!(await this.downloadOtp.verify('OPD assessment PDF'))) return;
+    this.printing = true;
     this.appointmentService.getVisitSummaryPdf(this.appointmentId).subscribe({
-      next: (blob: Blob) => openServerPdf(blob, `VisitSummary_${this.formData?.date || this.appointmentId}.pdf`),
+      next: async (blob: Blob) => {
+        try { await openServerPdf(blob, `VisitSummary_${this.formData?.date || this.appointmentId}.pdf`); }
+        finally { this.printing = false; }
+      },
       error: async (err: any) => {
+        this.printing = false;
         const detail = await serverPdfErrorMessage(err, 'Could not load the visit summary.');
         this.messageService.add({ severity: 'error', summary: 'Error', detail });
       },
@@ -852,6 +929,9 @@ loadAssessment(appointmentId: number) {
     // PDF library is loaded only when a PDF is generated.
     const pdfMake = await loadPdfMake();
     const d = this.formData;
+    // Live values from the form's own controls (formData gets them on Submit).
+    d.followUp = this.followUpValue;
+    d.vaccinations = this.vaccinationsForSave();
     const now = new Date();
     const logoUrl = "/rash-logo.png";
     d.doctorSign = '';

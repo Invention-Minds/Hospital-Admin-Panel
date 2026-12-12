@@ -8,6 +8,19 @@ import { DownloadGrant, currentDownloadGrant, setDownloadTicket, storeDownloadGr
 import { setDownloadRef } from './download-stamp';
 
 /**
+ * Doctors skip the OTP + reason prompt until this date (IST start of day);
+ * after it the normal prompt is back automatically. Mirrors
+ * DOCTOR_DOWNLOAD_PAUSE_UNTIL in the backend (download-otp/doctor-download-pause.ts),
+ * which is what actually enforces it.
+ */
+export const DOCTOR_DOWNLOAD_PAUSE_UNTIL = '2027-03-12T00:00:00+05:30';
+
+export function doctorPauseActive(now: Date = new Date()): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  return localStorage.getItem('role') === 'doctor' && now.getTime() < new Date(DOCTOR_DOWNLOAD_PAUSE_UNTIL).getTime();
+}
+
+/**
  * Gate for every download / export / print:
  *   1. email OTP — one verification unlocks downloads for 60 minutes
  *   2. every download — image captcha + reason, logged server-side
@@ -33,10 +46,28 @@ export class DownloadOtpService {
   verify(label = 'this download'): Promise<string | null> {
     // Several exports fired by one click share one prompt.
     if (!this.pending) {
-      const ref = this.dialog.open(DownloadOtpDialogComponent, { data: { label }, width: '420px', disableClose: true });
-      this.pending = firstValueFrom(ref.afterClosed()).then((r) => r || null).finally(() => (this.pending = null));
+      this.pending = (doctorPauseActive() ? this.authorizeWithoutPrompt(label) : this.prompt(label))
+        .finally(() => (this.pending = null));
     }
     return this.pending;
+  }
+
+  private prompt(label: string): Promise<string | null> {
+    const ref = this.dialog.open(DownloadOtpDialogComponent, { data: { label }, width: '420px', disableClose: true });
+    return firstValueFrom(ref.afterClosed()).then((r) => r || null);
+  }
+
+  /**
+   * Doctors: no OTP / reason prompt until DOCTOR_DOWNLOAD_PAUSE_UNTIL. The
+   * download is still logged (the server fills the reason). If the server
+   * disagrees (pause over / not a doctor), fall back to the normal prompt.
+   */
+  private async authorizeWithoutPrompt(label: string): Promise<string | null> {
+    try {
+      return await this.authorize({ captchaId: '', captchaAnswer: [], reason: '', label });
+    } catch {
+      return this.prompt(label);
+    }
   }
 
   currentGrant(): string | null {

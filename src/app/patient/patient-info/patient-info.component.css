@@ -155,6 +155,15 @@
   .visit-options div:hover {
     text-decoration: underline;
   }
+
+  /* "Print Full OPD Summary" while the PDF is being prepared */
+  .visit-options div.is-printing { cursor: progress; opacity: 0.85; text-decoration: none; }
+  .print-spin {
+    display: inline-block; width: 13px; height: 13px; margin-right: 6px; vertical-align: -2px;
+    border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%;
+    animation: print-spin 0.7s linear infinite;
+  }
+  @keyframes print-spin { to { transform: rotate(360deg); } }
   
   .main-content {
     flex: 1;

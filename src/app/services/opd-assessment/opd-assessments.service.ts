@@ -23,6 +23,13 @@ export class OpdAssessmentsService {
   updateAssessment(id: string, data: any): Observable<any> {
     return this.http.put(`${this.apiUrl}/${id}`, data);
   }
+  /** Follow-up chosen on each appointment's OPD note (only those that have one). */
+  getFollowUps(appointmentIds: number[]): Observable<{ appointmentId: number; followUp: string }[]> {
+    return this.http.get<{ appointmentId: number; followUp: string }[]>(
+      `${this.apiUrl}/follow-ups`, { params: { appointmentIds: appointmentIds.join(',') } },
+    );
+  }
+
   getAssessmentByAppointmentId(appointmentId: number): Observable<any> {
     return this.http.get(`${this.apiUrl}/by-appointment/${appointmentId}`);
   }

@@ -142,6 +142,39 @@
     color: #475569;
     border: 1.5px solid #cbd5e1;
   }
+
+  /* Print in progress — small ring inside the Print button */
+  .print-spin {
+    display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px;
+    border: 2px solid rgba(255, 255, 255, 0.45); border-top-color: #fff; border-radius: 50%;
+    animation: print-spin 0.7s linear infinite;
+  }
+  @keyframes print-spin { to { transform: rotate(360deg); } }
+
+  /* Vaccination rows + Follow-up / Review */
+  .vacc-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+  .vacc-row {
+    display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap;
+    padding: 8px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fbfcfe;
+  }
+  .vacc-field { display: flex; flex-direction: column; gap: 2px; flex: 0 1 150px; min-width: 130px; }
+  .vacc-field > span { font-size: 0.8em; font-weight: 600; color: #64748b; }
+  .vacc-field--vaccine { flex: 1 1 240px; }
+  .vacc-field--age { flex: 0 1 110px; min-width: 100px; }
+  .vacc-field--sign { flex: 1 1 170px; }
+  .vacc-field input[readonly] { background: #f1f5f9; color: #475569; }
+  .vacc-remove {
+    border: 1px solid #cbd5e1; background: #fff; color: #b91c1c;
+    border-radius: 6px; width: 32px; height: 32px; cursor: pointer; flex: 0 0 auto;
+  }
+  .vacc-add {
+    align-self: flex-start; border: 1.5px dashed #94a3b8; background: #fff; color: #1d4ed8;
+    border-radius: 6px; padding: 6px 12px; cursor: pointer; font-weight: 600;
+  }
+  .followup-row { align-items: center; gap: 10px; flex-wrap: wrap; }
+  .followup-select { width: 200px; }
+  .followup-custom { width: 260px; }
+  .followup-hint { color: #0f766e; font-weight: 600; font-size: 0.95em; }
   /* Send to patient on WhatsApp — secondary action, outlined so it doesn't
      compete with Submit (green) or Print (navy). Declared after .print-button,
      whose layout it shares. */

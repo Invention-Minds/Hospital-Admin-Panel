@@ -217,7 +217,7 @@ export class ErListComponent {
 
 //         // Doctor
 //         { text: "Doctor:", style: "sectionHeader" },
-//         { text: `Name: ${d.doctorName || "-"}, Specialty: ${d.doctorSpecialty || "-"}, KMC No: ${d.kmcNo || "-"}` },
+//         { text: `Name: ${d.doctorName || "-"}, Specialty: ${d.doctorSpecialty || "-"}, Medical Reg. No: ${d.kmcNo || "-"}` },
 //         d.doctorSign ? { image: d.doctorSign, width: 200, margin: [0, 10, 0, 0] } : {}
 //       ],
 //       styles: {
@@ -357,7 +357,7 @@ async printAssessment(data: any) {
         d.treatmentAdministered ? { image: d.treatmentAdministered, width: 400, margin: [0, 5, 0, 15] } : { text: "-" },
         // Doctor Section
         { text: "Doctor:", style: "sectionHeader" },
-        { text: `Name: ${d.doctorName || "-"}, Specialty: ${d.doctorSpecialty || "-"}, KMC No: ${d.kmcNo || "-"}` },
+        { text: `Name: ${d.doctorName || "-"}, Specialty: ${d.doctorSpecialty || "-"}, Medical Reg. No: ${d.kmcNo || "-"}` },
         d.doctorSign ? { image: d.doctorSign, width: 200, margin: [0, 10, 0, 0] } : {}
       ],
       styles: {

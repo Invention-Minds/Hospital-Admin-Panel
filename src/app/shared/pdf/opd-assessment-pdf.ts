@@ -15,6 +15,28 @@
  */
 
 import { PAGE_FOOTER_STYLE } from './jmrh-letterhead';
+import {
+  VACCINATION_PRINT_COLUMNS, VaccinationEntry, followUpPrintText, parseVaccinations, vaccinationPrintRows,
+} from '../opd/followup-vaccination';
+
+/** Vaccination section as a table with the immunisation card's columns; nothing when empty. */
+function vaccinationTable(entries: VaccinationEntry[]): any[] {
+  if (!entries.length) return [];
+  return [
+    { text: "Vaccination:", style: "sectionHeader" },
+    {
+      table: {
+        headerRows: 1,
+        widths: ["auto", "*", "auto", "auto", "auto", "auto", "auto"],
+        body: [
+          VACCINATION_PRINT_COLUMNS.map((c) => ({ text: c, bold: true, fontSize: 9 })),
+          ...vaccinationPrintRows(entries).map((r) => r.map((c) => ({ text: c, fontSize: 9 }))),
+        ],
+      },
+      margin: [0, 0, 0, 16],
+    },
+  ];
+}
 
 /** Assessment fields, in the `formData` shape the OPD form already uses. */
 export interface OpdAssessmentPdfData {
@@ -44,6 +66,11 @@ export interface OpdAssessmentPdfData {
   diagnosis?: string;
   investigation?: string;
   treatmentPlan?: string;
+
+  /** Vaccines given at this visit (saved JSON string or array). */
+  vaccinations?: unknown;
+  /** Follow-up / Review period, e.g. '1 week' or custom text. */
+  followUp?: string;
 
   staffName?: string;
   staffEmpId?: string;
@@ -207,13 +234,18 @@ export function buildOpdAssessmentContent(input: OpdAssessmentPdfInput): any[] {
     // Prescription drug rows.
     ...(input.prescriptionBlocks ?? []),
 
+    // Vaccines given at this visit, then Follow-up / Review — the last
+    // clinical lines of the note.
+    ...vaccinationTable(parseVaccinations(d.vaccinations)),
+    ...input.noteSection("Follow-up / Review:", followUpPrintText(d.followUp, d.date)),
+
     // Staff
     { text: "Staff:", style: "sectionHeader" },
     { text: `Name: ${d.staffName || "-"}, Emp ID: ${d.staffEmpId || "-"}`, margin: [0, 0, 0, 20] },
 
     // Doctor
     { text: "Doctor:", style: "sectionHeader" },
-    { text: `Name: ${d.doctorName || "-"}, KMC No: ${d.kmcNo || "-"}` },
+    { text: `Name: ${d.doctorName || "-"}, Medical Reg. No: ${d.kmcNo || "-"}` },
     d.doctorSign ? { image: d.doctorSign, width: 200, margin: [0, 10, 0, 0] } : {}
   ];
 }

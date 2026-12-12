@@ -1,6 +1,6 @@
 import { Component, Input, OnChanges, OnInit, SimpleChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { AbstractControl, FormArray, FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 
@@ -82,7 +82,10 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     '1/2-1/2-1/2', '1/2-0-1/2', '1/2-1/2-0', '1-1-1-1', '2-2-2-2',
     '5ml-5ml-5ml', 'Stat', 'Till Review', 'SOS', 'Daily',
   ];
-  readonly durationOptions = ['Daily', '3 days', '5 days', '7 days', '10 days'];
+  readonly durationOptions = [
+    'Daily', '3 days', '5 days', '7 days', '10 days', '15 days', '30 days',
+    '40 days', '45 days', '60 days', '90 days', '100 days',
+  ];
   /** Standard instructions; anything else is typed via "✎ Custom…". */
   readonly instructionOptions = [
     'After food', 'Before food', 'With food', 'Empty stomach', 'At bedtime',
@@ -434,6 +437,23 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     return m ? Number(m[0]) : null;
   }
 
+  /** Rows whose Qty the doctor typed by hand (keyed by the row control, so
+   *  inserting/removing rows can't shift it onto another drug). */
+  private manualQtyRows = new WeakSet<AbstractControl>();
+
+  /** Doctor typed in Qty: keep that number; emptying the box hands it back to auto-calc. */
+  onQuantityInput(index: number): void {
+    const row = this.tablets.at(index);
+    if (!row) return;
+    const v = row.get('quantity')?.value;
+    if (v === '' || v === null || v === undefined) {
+      this.manualQtyRows.delete(row);
+      this.computeQuantity(index);
+    } else {
+      this.manualQtyRows.add(row);
+    }
+  }
+
   /** Recompute a row's quantity from its frequency × duration, when both parse. */
   computeQuantity(index: number): void {
     const row = this.tablets.at(index);
@@ -442,6 +462,8 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     // For ml / g the dose pattern only gives a total when it is itself in ml
     // ("5ml-5ml-5ml" × 5 days = 75 ml). "1-0-1" counts doses, not ml — the
     // doctor enters the bottle / tube size instead.
+    // A Qty the doctor typed is theirs — never overwrite it (cleared → auto again).
+    if (this.manualQtyRows.has(row)) return;
     const unit = row.get('quantityUnit')?.value || 'nos';
     if (unit !== 'nos' && !/ml/i.test(String(freq ?? ''))) return;
     const perDay = this.parseFrequencyPerDay(freq);
@@ -472,7 +494,10 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     if (row.get('quantityUnit')?.value === unit) return;
     // A tablet-count auto-filled before the brand was known isn't a valid ml
     // amount — clear it rather than save "6 ml" for a syrup.
-    if (unit !== 'nos') row.get('quantity')?.setValue('');
+    if (unit !== 'nos') {
+      row.get('quantity')?.setValue('');
+      this.manualQtyRows.delete(row);
+    }
     row.get('quantityUnit')?.setValue(unit);
     this.computeQuantity(index);
   }
@@ -1005,7 +1030,7 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
       h2{margin:0 0 6px} .meta{font-size:13px;color:#333}</style></head><body onload="window.print();window.close()">
       <h2>Prescription</h2>
       <div class="meta">Patient: ${escapeHtml(rx?.patientName || this.patientName)} &nbsp; PRN: ${escapeHtml(rx?.prn || this.prn)} &nbsp; Date: ${escapeHtml(rx?.prescribedDate || this.today)}</div>
-      <div class="meta">Doctor: ${escapeHtml(rx?.prescribedBy || this.doctorName)}${(rx?.prescribedByKMC || this.doctorKmc) ? ' (KMC ' + escapeHtml(rx?.prescribedByKMC || this.doctorKmc) + ')' : ''}</div>
+      <div class="meta">Doctor: ${escapeHtml(rx?.prescribedBy || this.doctorName)}${(rx?.prescribedByKMC || this.doctorKmc) ? ' (Medical Reg. No: ' + escapeHtml(rx?.prescribedByKMC || this.doctorKmc) + ')' : ''}</div>
       <table><thead><tr><th>Generic</th><th>Brand</th><th>Frequency</th><th>Duration</th><th>Instruction</th><th>Qty</th></tr></thead>
       <tbody>${rows}</tbody></table>
       ${rx?.remarks ? '<p><b>Remarks:</b> ' + escapeHtml(rx.remarks) + '</p>' : ''}

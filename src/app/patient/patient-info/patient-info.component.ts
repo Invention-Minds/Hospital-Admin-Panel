@@ -2,21 +2,21 @@
 import { Component, OnInit, Input, EventEmitter, Output, ViewChild, ElementRef, ChangeDetectorRef } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AppointmentConfirmService } from '../../services/appointment-confirm.service';
-import { keepHeadingsWithContent, OPD_ASSESSMENT_PDF_STYLES } from '../../shared/pdf/opd-assessment-pdf';
 import {
   assessmentDetailBlocks,
   assessmentTemplatedGroups,
-  buildSavedVisitSummaryContent,
   eyeRecordPdfBlocks,
   eyeTable,
   eyeVaTable,
   hasDilatedAr,
   resolveVisitRecords,
 } from '../../shared/pdf/opd-visit-summary-pdf';
-import { getJmrhPdfBranding } from '../../shared/pdf/jmrh-letterhead';
 
 import { loadPdfMake } from '../../shared/pdf/pdfmake-loader';
 import { DownloadOtpService } from '../../shared/download-otp/download-otp.service';
+import { firstValueFrom } from 'rxjs';
+import { openServerPdf, serverPdfErrorMessage } from '../../shared/pdf/open-server-pdf';
+import { AlertService } from '../../services/alert.service';
 
 
 
@@ -67,7 +67,8 @@ export class PatientInfoComponent implements OnInit {
   }
 
 
-  constructor(private route: ActivatedRoute, private patientService: AppointmentConfirmService, private secondService: AppointmentConfirmService, private cdr: ChangeDetectorRef, private downloadOtp: DownloadOtpService) { }
+  constructor(private route: ActivatedRoute, private patientService: AppointmentConfirmService, private secondService: AppointmentConfirmService, private cdr: ChangeDetectorRef, private downloadOtp: DownloadOtpService,
+    private alertSvc: AlertService) { }
   @ViewChild('printSection') printSection!: ElementRef;
   ngOnInit(): void {
     console.log(this.patient)
@@ -187,38 +188,6 @@ export class PatientInfoComponent implements OnInit {
    */
   assessmentDetailBlocks(): { title: string; rows: { label: string; value: string }[] }[] {
     return assessmentDetailBlocks(this.selectedAssessment);
-  }
-
-  /**
-   * "Print Full OPD Summary" for a visit that has an OPD assessment — same
-   * body as the OPD assessment form's own print, built by the shared builder
-   * so the two can't drift. Fed from the SAVED row rather than live form
-   * state, so anything not persisted (e.g. the doctor's signature image) is
-   * simply absent and its block drops.
-   */
-  private async buildAssessmentStyleSummary(): Promise<any> {
-    // Same JMRH letterhead the OPD assessment print uses.
-    const brand = await getJmrhPdfBranding();
-
-    // Body shared with today-consultations' visit-summary print + WhatsApp.
-    const content = buildSavedVisitSummaryContent({
-      assessment: this.selectedAssessment,
-      eyeRecord: this.selectedEyeRecord,
-      prescriptions: this.selectedPrescription,
-      investigationOrders: this.selectedInvestigationOrders,
-      fallbackPatientName: this.patientData?.patientName,
-    });
-
-    return {
-      pageSize: 'A4',
-      pageMargins: brand.pageMargins,
-      background: brand.background,
-      images: brand.images,
-      footer: brand.footer,
-      content,
-      styles: OPD_ASSESSMENT_PDF_STYLES,
-      pageBreakBefore: keepHeadingsWithContent,
-    };
   }
 
   /** OPD assessment as pdfMake blocks — used when a visit has no doctor note. */
@@ -399,8 +368,40 @@ export class PatientInfoComponent implements OnInit {
     }, 100); // Delay by 100ms (can increase to 200ms if needed)
   }
   /** @param apptId disambiguates same-date visits — see toggleView. */
+  /** Print in progress — spinner on "Print Full OPD Summary"; blocks double clicks. */
+  printing = false;
+
   async printVisitSummary(date: any, apptId?: number | null) {
+    if (this.printing) return;
     if (!(await this.downloadOtp.verify('OPD visit summary PDF'))) return;
+    this.printing = true;
+    try {
+      await this.buildAndOpenVisitSummary(date, apptId);
+    } finally {
+      this.printing = false;
+    }
+  }
+
+  private async buildAndOpenVisitSummary(date: any, apptId?: number | null) {
+
+    // Same server-built PDF as Today's consultations' Print and WhatsApp
+    // (current visit-summary design). Only visits with no OPD note and no
+    // doctor note (server answers 409) fall back to the old browser layout.
+    const id = apptId ?? this.opdDates.find((v: any) => v.date === date)?.notes?.id ?? null;
+    if (id) {
+      try {
+        const blob = await firstValueFrom(this.patientService.getVisitSummaryPdf(id));
+        await openServerPdf(blob, `VisitSummary_${date}.pdf`);
+        return;
+      } catch (err: any) {
+        if (err?.status !== 409) {
+          const detail = await serverPdfErrorMessage(err, 'Could not load the visit summary.');
+          await this.alertSvc.show(detail);
+          return;
+        }
+      }
+    }
+
     // PDF library is loaded only when a PDF is generated.
     const pdfMake = await loadPdfMake();
     this.selectedVisit = this.doctorNotes.find(d => d.date === date) || {};
@@ -418,25 +419,19 @@ export class PatientInfoComponent implements OnInit {
     // Resolve this visit's assessment + eye record so the print includes them.
     this.resolveVisitRecords(date, apptId);
 
-    setTimeout(async () => {
-      // A visit with an OPD assessment prints exactly like the OPD assessment
-      // form (shared builder + same letterhead). Older visits — doctor-note
-      // only — keep the legacy layout, otherwise they'd come out blank.
-      const docDefinition = this.selectedAssessment
-        ? await this.buildAssessmentStyleSummary()
-        : this.generatePdfWithPatient(
-          this.patientData,
-          this.selectedVitals,
-          this.selectedVisit,
-          this.selectedService,
-          this.selectedHistoryNotes,
-          this.selectedPrescription,
-          this.selectedTransfusion
-        );
-      pdfMake.createPdf(docDefinition).open(); // or .print(), .download()
-    }, 100);
-
-
+    // Legacy layout — only reached for visits the server can't summarise.
+    // (Short wait kept from the old setTimeout so the view settles first.)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const docDefinition = this.generatePdfWithPatient(
+      this.patientData,
+      this.selectedVitals,
+      this.selectedVisit,
+      this.selectedService,
+      this.selectedHistoryNotes,
+      this.selectedPrescription,
+      this.selectedTransfusion
+    );
+    pdfMake.createPdf(docDefinition).open(); // or .print(), .download()
   }
 
   generatePdfWithPatient(patient: any, vitals: any, visit: any,filteredInvestigationOrders:any[], history:any, prescriptions: any[], transfusion: any[]) {
@@ -697,7 +692,7 @@ export class PatientInfoComponent implements OnInit {
             }
           },
           {
-            text: 'Prescribed By: ' + p.prescribedBy + ' | ' + p.prescribedDate + ' | '+ 'KMC#' + p.prescribedByKMC,
+            text: 'Prescribed By: ' + p.prescribedBy + ' | ' + p.prescribedDate + ' | '+ 'Medical Reg. No: ' + p.prescribedByKMC,
             margin: [0, 5, 0, 10],
             alignment: 'right',
             fontSize: 10,

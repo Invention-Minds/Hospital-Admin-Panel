@@ -338,6 +338,67 @@
       Implants</label>
   </div>
 
+  <!-- Vaccination — vaccines given at this visit (immunisation card list) -->
+  <h3>Vaccination</h3>
+  <div class="vacc-list">
+    <div class="vacc-row" *ngFor="let v of vaccinations; let i = index">
+      <label class="vacc-field vacc-field--vaccine">
+        <span>Vaccine</span>
+        <select class="custom-input" [(ngModel)]="v.vaccine" (ngModelChange)="onVaccineChange(v)" [name]="'vaccine' + i">
+          <option value="">Select vaccine</option>
+          <optgroup *ngFor="let g of vaccineGroups" [label]="g.age">
+            <option *ngFor="let name of g.vaccines" [value]="name">{{ name }}</option>
+          </optgroup>
+        </select>
+      </label>
+      <label class="vacc-field vacc-field--age">
+        <span>Age</span>
+        <input class="custom-input" [value]="v.age || '—'" readonly tabindex="-1" />
+      </label>
+      <label class="vacc-field">
+        <span>Due date</span>
+        <input type="date" class="custom-input" [(ngModel)]="v.dueDate" [name]="'vaccineDue' + i" />
+      </label>
+      <label class="vacc-field">
+        <span>Given on</span>
+        <input type="date" class="custom-input" [(ngModel)]="v.givenOn" [name]="'vaccineDate' + i" />
+      </label>
+      <label class="vacc-field">
+        <span>Brand name</span>
+        <input class="custom-input" [(ngModel)]="v.brand" [name]="'vaccineBrand' + i" maxlength="80" />
+      </label>
+      <label class="vacc-field">
+        <span>Batch no.</span>
+        <input class="custom-input" [(ngModel)]="v.batchNo" [name]="'vaccineBatch' + i" maxlength="60" />
+      </label>
+      <label class="vacc-field">
+        <span>Expiry</span>
+        <input type="month" class="custom-input" [(ngModel)]="v.expiry" [name]="'vaccineExpiry' + i" />
+      </label>
+      <label class="vacc-field vacc-field--sign">
+        <span>Signature</span>
+        <input class="custom-input" [value]="v.signedBy || formData?.doctorName || '—'" readonly tabindex="-1" />
+      </label>
+      <button type="button" class="vacc-remove" (click)="removeVaccination(i)" title="Remove">✕</button>
+    </div>
+    <button type="button" class="vacc-add" (click)="addVaccination()">+ Add vaccine</button>
+  </div>
+
+  <!-- Follow-up / Review — last clinical item of the note. Saving with a
+       follow-up also marks the appointment for follow-up (Today's list). -->
+  <h3>Follow-up / Review</h3>
+  <div class="form-row followup-row">
+    <select class="custom-input followup-select" [(ngModel)]="followUpChoice" name="followUpChoice" title="Follow-up / Review">
+      <option value="">No follow-up</option>
+      <option *ngFor="let o of followUpOptions" [value]="o">{{ o }}</option>
+      <option [value]="followUpCustom">Custom…</option>
+    </select>
+    <input *ngIf="followUpChoice === followUpCustom" type="text" class="custom-input followup-custom"
+      [(ngModel)]="followUpCustomText" name="followUpCustomText" maxlength="100"
+      placeholder="e.g. 10 days, 2 weeks, after reports" />
+    <span class="followup-hint" *ngIf="followUpHint">{{ followUpHint }}</span>
+  </div>
+
   <!-- Staff Details -->
   <h3>Staff Details</h3>
   <div class="form-row">
@@ -371,13 +432,16 @@
     <div class="input-container">
       <input type="text" id="kmcNo" [(ngModel)]="formData.kmcNo" name="kmcNo" required placeholder=" "
         class="custom-input">
-      <label for="kmcNo" class="custom-label">KMC No</label>
+      <label for="kmcNo" class="custom-label">Medical Registration No.</label>
     </div>
   </div>
 
   <div class="buttons">
     <button type="submit" [disabled]="isSubmitting" class="save-button">Submit</button>
-    <button type="button" class="print-button" (click)="printAssessment()">Print</button>
+    <button type="button" class="print-button" (click)="printAssessment()" [disabled]="printing">
+      <span class="print-spin" *ngIf="printing" aria-hidden="true"></span>
+      {{ printing ? 'Preparing…' : 'Print' }}
+    </button>
     <!-- Sends the SAVED assessment (the parent rebuilds the PDF from the DB),
          so it stays disabled until the form has been submitted at least once.
          Edits made after that need a Submit before they reach the patient. -->

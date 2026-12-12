@@ -109,6 +109,8 @@ export class InvestigationOrderComponent implements OnInit, OnChanges {
 
   // Read-only list of this patient's previously placed orders (most recent first).
   priorOrders: any[] = [];
+  /** "Previously ordered" list is collapsed until the doctor clicks its header. */
+  showPriorOrders = false;
   loadingPrior = false;
 
   constructor(
@@ -530,7 +532,7 @@ export class InvestigationOrderComponent implements OnInit, OnChanges {
     content.push({
       columns: [
         { stack: [{ text: '________________________', margin: [0, 30, 0, 0] }, { text: 'Signature of Doctor', style: 'lbl' }] },
-        { stack: [{ text: `Name: ${this.doctorName || '-'}`, alignment: 'right', margin: [0, 30, 0, 0] }, { text: `KMC No: ${this.doctorKmc || '-'}`, alignment: 'right' }] },
+        { stack: [{ text: `Name: ${this.doctorName || '-'}`, alignment: 'right', margin: [0, 30, 0, 0] }, { text: `Medical Reg. No: ${this.doctorKmc || '-'}`, alignment: 'right' }] },
       ],
       margin: [0, 10, 0, 0],
     });

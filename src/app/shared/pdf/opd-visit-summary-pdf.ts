@@ -133,7 +133,7 @@ export function assessmentDetailBlocks(assessment: any): { title: string; rows: 
     {
       title: 'Recorded By',
       rows: pick([
-        ['Doctor', a.doctorName], ['KMC No', a.kmcNo],
+        ['Doctor', a.doctorName], ['Medical Reg. No', a.kmcNo],
         ['Staff', a.staffName], ['Staff Emp ID', a.staffEmpId],
         ['Assessment time', a.assessmentTime],
       ]),
@@ -304,6 +304,12 @@ export interface SavedVisitSummaryInput {
   investigationOrders?: any[];
   /** Used when the assessment row has no name of its own. */
   fallbackPatientName?: string;
+  /**
+   * The visit doctor's profile, used when the saved note has no KMC number or
+   * signature of its own (older notes / notes saved without a drawn signature).
+   * `signature` must be a data URL — pdfMake can't fetch a plain URL.
+   */
+  doctorProfile?: { kmcNumber?: string | null; signature?: string | null } | null;
 }
 
 /**
@@ -332,9 +338,12 @@ export function buildSavedVisitSummaryContent(input: SavedVisitSummaryInput): an
       history: a.history, examination: a.examination,
       investigation: a.investigation, treatmentPlan: a.treatmentPlan,
 
+      vaccinations: a.vaccinations, followUp: a.followUp,
+
       staffName: a.staffName, staffEmpId: a.staffEmpId,
-      doctorName: a.doctorName, kmcNo: a.kmcNo,
-      doctorSign: a.doctorSealSign,
+      doctorName: a.doctorName,
+      kmcNo: a.kmcNo || input.doctorProfile?.kmcNumber || undefined,
+      doctorSign: a.doctorSealSign || input.doctorProfile?.signature || undefined,
     },
     templatedBlocks: templatedPdfBlocks(a),
     eyeBlocks: eyeRecordPdfBlocks(input.eyeRecord ?? null),

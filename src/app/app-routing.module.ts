@@ -136,7 +136,9 @@ const routes: Routes = [
   {path: 'blood-appointments', component: SamraskhaApptOverviewComponent, canActivate:[authGuard]},
   {path:'help-center', component: HelpCenterComponent, canActivate:[authGuard]},
   {path: 'lab', component: LabOverviewComponent, canActivate:[authGuard]},
-  {path:'patient', component: PatientOverviewComponent, canActivate:[authGuard]},
+  // Patient registration / contact details — front desk and admins, not doctors
+  // (doctors use the Timeline and their consultation screens for history).
+  {path:'patient', component: PatientOverviewComponent, canActivate:[authGuard, roleGuard], data: { roles: ['admin', 'sub_admin'] }},
   { path: 'redirector', component: RedirectorComponent },
   {path:'surgery', component: OtOverviewComponent, canActivate:[authGuard]},
   { path: 'ot-channel', component: OtTvDisplayComponent, canActivate:[authGuard] },

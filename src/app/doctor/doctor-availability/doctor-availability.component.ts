@@ -214,10 +214,15 @@ export class DoctorAvailabilityComponent {
               });
             }
 
+            // A leave day (Doctor details / Bulk Absent) applies to visiting
+            // consultants too — grey the card and disable Add Slot.
+            const isUnavailableDay = unavailableDates.some(u =>
+              u.date.toString().split('T')[0] === formattedDate);
+
             return {
               ...doctor,
               slots,
-              isUnavailable: false,
+              isUnavailable: isUnavailableDay,
               unavailableSlots: formattedUnavailableSlots,
               extraSlots: formattedExtraSlots,
             } as DoctorWithSlots; // Ensure type compatibility

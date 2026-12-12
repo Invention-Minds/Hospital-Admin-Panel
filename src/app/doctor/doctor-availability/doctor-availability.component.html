@@ -113,7 +113,9 @@
         </ng-container>
 
         <div *ngIf="doctor.doctorType === 'Visiting Consultant'" class="add-appointment-wrapper">
-          <button class="add-slot-button" (click)="onAddSlotClick(doctor)">Add Slot</button>
+          <button class="add-slot-button" (click)="onAddSlotClick(doctor)" [disabled]="doctor.isUnavailable"
+            [title]="doctor.isUnavailable ? 'Doctor is marked unavailable on this date' : ''">
+            {{ doctor.isUnavailable ? 'Unavailable today' : 'Add Slot' }}</button>
         </div>
       </div>
     </div>

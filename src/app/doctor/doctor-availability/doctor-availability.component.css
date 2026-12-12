@@ -732,6 +732,10 @@ h2 {
       color: white;
       cursor: pointer;
 }
+.add-slot-button:disabled {
+  background-color: #c9c9c9;
+  cursor: not-allowed;
+}
 .loader {
   position: absolute; /* Ensure it overlays the content */
   top: 50%; /* Center vertically */

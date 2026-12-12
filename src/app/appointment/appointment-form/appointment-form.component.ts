@@ -416,6 +416,7 @@ isLoading: boolean = false;
         });
         this.setMinTime();
         console.log(this.minTime, 'minTime');
+        this.checkVisitingConsultantLeave(this.doctorId!, this.formatDate(this.date));
 
         // Show message or handle slot selection using p-calendar for manual time selection
         // console.log('Please select an appointment time from the available slots.');
@@ -817,6 +818,22 @@ isLoading: boolean = false;
     // })
 
   }
+  // Visiting consultants have no generated slots, so only the leave-date flag
+  // is needed (no slot loading). confirm() blocks the booking while it is set.
+  private checkVisitingConsultantLeave(doctorId: number, appointmentDate: string): void {
+    if (!doctorId) return;
+    this.doctorService.getUnavailableDates(doctorId).subscribe({
+      next: (unavailableDates) => {
+        this.unavailableDates = unavailableDates.map((u) => this.formatDate(new Date(u.date)));
+        this.showDoctorUnavailableMessage = this.unavailableDates.includes(appointmentDate);
+        this.doctorUnavailableMessage = this.showDoctorUnavailableMessage
+          ? '*The selected doctor is unavailable on this date.' : '';
+        this.cdr.detectChanges();
+      },
+      error: (error) => console.error('Error fetching unavailable dates:', error),
+    });
+  }
+
   private checkDoctorAvailabilityAndLoadSlots(doctorId: number, appointmentDate: any): void {
     // console.log(this.appointmentForm.value)
     // Fetch unavailable dates
@@ -1619,6 +1636,19 @@ isLoading: boolean = false;
         detail: 'No changes were made to this appointment. Nothing has been saved and no message has been sent.',
       });
       return;
+    }
+
+    // Doctor on leave that date (Doctor details / Bulk Absent). Blocks new
+    // bookings and moves into that date; edits to a booking already on that
+    // date (status change, cancel) still go through.
+    if (this.appointmentForm.value.appointmentStatus !== 'Cancel' && this.showDoctorUnavailableMessage) {
+      const existing: any = this.currentAppointment || this.appointment;
+      const selectedDate = this.formatDate(this.appointmentForm.value.appointmentDate);
+      const movingIntoLeave = !existing || existing.date !== selectedDate || existing.doctorId !== this.doctorId;
+      if (movingIntoLeave) {
+        this.messageService.add({ severity: 'warn', summary: 'Doctor unavailable', detail: 'The selected doctor is marked unavailable on this date.' });
+        return;
+      }
     }
 
     // Locked before the awaited re-validation below, not after it — that await

@@ -1364,6 +1364,9 @@ export class TodayConsultationsComponent {
       summary: 'Success',
       detail: 'Followup added successfully.',
     });
+    // The "free follow-up within 7 working days" WhatsApp is only for a paid
+    // new consultation. Old patients and follow-up visits are flagged without it.
+    if (appointment.patientType !== 'New' || appointment.type === 'followUp') return;
     this.appointmentService.sendFollowUpMessage({
       patientName: appointment.patientName,
       prefix: appointment.prefix,

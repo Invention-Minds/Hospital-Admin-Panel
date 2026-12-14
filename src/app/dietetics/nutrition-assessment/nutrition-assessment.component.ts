@@ -9,6 +9,7 @@ import {
   ScreeningForm,
   SCREENING_FORM_LABEL,
   DietHistoryEvent,
+  ClinicalNotes,
 } from '../../services/dietetics.service';
 import { SignatureCreateResponse } from '../../services/signature.service';
 
@@ -47,6 +48,11 @@ export class NutritionAssessmentComponent implements OnInit, OnDestroy {
   admissionId = '';
   record: NutritionRecord | null = null;
   history: DietHistoryEvent[] = [];
+  /** Doctors' notes, read-only (full text). */
+  clinical: ClinicalNotes | null = null;
+  clinicalError = '';
+  showAllProgress = false;
+  showAllOpd = false;
   formType: ScreeningForm = 'NRS2002';
   readonly formLabel = SCREENING_FORM_LABEL;
   readonly formTypes = Object.keys(SCREENING_FORM_LABEL) as ScreeningForm[];
@@ -120,6 +126,10 @@ export class NutritionAssessmentComponent implements OnInit, OnDestroy {
     this.svc.getDietHistory(this.admissionId).pipe(takeUntil(this.destroy$)).subscribe({
       next: (h) => { this.history = h.slice().reverse(); },
       error: () => { /* swallow */ },
+    });
+    this.svc.getClinicalNotes(this.admissionId).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (c) => { this.clinical = c; this.clinicalError = ''; },
+      error: (e) => { this.clinicalError = e?.error?.error || 'Could not load the doctor’s notes'; },
     });
   }
 

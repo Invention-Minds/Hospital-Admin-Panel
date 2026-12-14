@@ -10,6 +10,9 @@ import {
   MealOrder,
   MealHold,
   DietHistoryEvent,
+  NutritionAssessment,
+  DietitianNote,
+  SCREENING_FORM_LABEL,
   TRAY_STATUS_LABEL,
   localDateString,
   dietFlags,
@@ -45,6 +48,11 @@ export class DietAdmissionTabComponent implements OnInit, OnDestroy {
   flags: string[] = [];
   holds: MealHold[] = [];
   changes: DietHistoryEvent[] = [];
+  /** The dietitian's latest screening (not a re-assessment) and notes — read-only here. */
+  screening: NutritionAssessment | null = null;
+  dietitianNotes: DietitianNote[] = [];
+  showAllNotes = false;
+  readonly formLabel = SCREENING_FORM_LABEL;
   readonly statusLabel = TRAY_STATUS_LABEL;
 
   loading = false;
@@ -133,6 +141,14 @@ export class DietAdmissionTabComponent implements OnInit, OnDestroy {
     this.svc.getDietHistory(this.admissionId).pipe(takeUntil(this.destroy$)).subscribe({
       next: (rows) => { this.changes = rows.slice().reverse(); },
       error: () => { this.changes = []; },
+    });
+
+    this.svc.getNutrition(this.admissionId).pipe(takeUntil(this.destroy$)).subscribe({
+      next: (r) => {
+        this.screening = r.assessments.find((a) => a.formType !== 'REASSESSMENT') ?? null;
+        this.dietitianNotes = r.notes;
+      },
+      error: () => { this.screening = null; this.dietitianNotes = []; },
     });
   }
 

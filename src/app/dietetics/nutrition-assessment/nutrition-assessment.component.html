@@ -259,6 +259,40 @@
       </div>
 
       <div class="dx-card">
+        <h3>IPD progress notes <small class="na-cn-sub">doctors · read-only</small></h3>
+        <div class="dx-empty" *ngIf="clinicalError">{{ clinicalError }}</div>
+        <ng-container *ngIf="clinical">
+          <div class="na-note" *ngFor="let n of (showAllProgress ? clinical.progressNotes : clinical.progressNotes.slice(0, 3))">
+            <div class="na-note-meta">
+              {{ n.at | date:'dd-MM-yyyy HH:mm' }} · {{ n.doctorName }}
+              <span class="dx-pill dx-pill-bad" *ngIf="n.kind === 'icu'">ICU{{ n.icuDay ? ' day ' + n.icuDay : '' }}</span>
+              {{ n.trajectory ? ' · ' + n.trajectory : '' }}
+            </div>
+            <div class="na-note-meta" *ngIf="n.vitals">{{ n.vitals }}</div>
+            <div class="na-cn-line" *ngFor="let l of n.lines"><b>{{ l.label }}:</b> <span class="na-note-text">{{ l.value }}</span></div>
+          </div>
+          <div class="dx-empty" *ngIf="clinical.progressNotes.length === 0">No progress notes for this admission yet.</div>
+          <button type="button" class="dx-btn-link" *ngIf="clinical.progressNotes.length > 3" (click)="showAllProgress = !showAllProgress">
+            {{ showAllProgress ? 'Show fewer' : 'Show all ' + clinical.progressNotes.length }}
+          </button>
+        </ng-container>
+      </div>
+
+      <div class="dx-card">
+        <h3>OPD notes <small class="na-cn-sub">doctors · read-only</small></h3>
+        <ng-container *ngIf="clinical">
+          <div class="na-note" *ngFor="let n of (showAllOpd ? clinical.opdNotes : clinical.opdNotes.slice(0, 1))">
+            <div class="na-note-meta">{{ n.date | date:'dd-MM-yyyy' }}{{ n.doctorName ? ' · ' + n.doctorName : '' }}{{ n.department ? ' · ' + n.department : '' }}</div>
+            <div class="na-cn-line" *ngFor="let l of n.lines"><b>{{ l.label }}:</b> <span class="na-note-text">{{ l.value }}</span></div>
+          </div>
+          <div class="dx-empty" *ngIf="clinical.opdNotes.length === 0">No OPD notes for this patient.</div>
+          <button type="button" class="dx-btn-link" *ngIf="clinical.opdNotes.length > 1" (click)="showAllOpd = !showAllOpd">
+            {{ showAllOpd ? 'Show the latest only' : 'Show all ' + clinical.opdNotes.length + ' visits' }}
+          </button>
+        </ng-container>
+      </div>
+
+      <div class="dx-card">
         <h3>Diet change history</h3>
         <div class="na-note" *ngFor="let h of history">
           <div class="na-note-meta">{{ h.at | date:'dd-MM-yyyy HH:mm' }}{{ h.by ? ' · ' + h.by : '' }}</div>

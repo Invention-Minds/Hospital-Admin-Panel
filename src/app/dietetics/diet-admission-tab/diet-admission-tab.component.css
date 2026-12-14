@@ -33,3 +33,5 @@
 .dt-row .dt-lift { margin-left: 8px; vertical-align: middle; }
 .dt-sig { color: var(--dx-muted); font-size: 12px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--dx-line); }
 .dt-guidance { color: var(--dx-act-ink); font-size: 12.5px; margin-top: 2px; }
+.dt-pre { white-space: pre-line; }
+.dt-dn { border-top: 1px solid #e5e7eb; padding-top: 8px; margin-top: 8px; font-size: 13px; }

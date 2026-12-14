@@ -10,3 +10,6 @@
 .na-note { border-top: 1px solid #f3f4f6; padding: 6px 0; }
 .na-note-meta { font-size: 11px; color: #6b7280; }
 .na-note-text { font-size: 13px; white-space: pre-line; }
+.na-cn-sub { font-size: 12px; font-weight: 500; color: #6b7280; margin-left: 6px; }
+.na-cn-line { font-size: 13px; margin-top: 4px; }
+.na-cn-line b { font-weight: 600; }

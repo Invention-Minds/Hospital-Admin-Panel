@@ -845,6 +845,14 @@ export interface PatientContext {
   } | null;
 }
 
+export interface ClinicalNoteLine { label: string; value: string }
+export interface ProgressNoteView {
+  id: string; kind: 'ward' | 'icu'; at: string; doctorName: string; vitals: string | null;
+  icuDay?: number | null; trajectory?: string | null; lines: ClinicalNoteLine[];
+}
+export interface OpdNoteView { id: string; date: string | null; doctorName: string | null; department: string | null; lines: ClinicalNoteLine[] }
+export interface ClinicalNotes { progressNotes: ProgressNoteView[]; opdNotes: OpdNoteView[] }
+
 export interface NutritionRecord {
   patient: PatientContext;
   suggestedForm: ScreeningForm;
@@ -1135,6 +1143,10 @@ export class DieteticsService {
   }
   getNutrition(admissionId: string): Observable<NutritionRecord> {
     return this.http.get<NutritionRecord>(`${this.base}/nutrition/admission/${admissionId}`);
+  }
+  /** Doctors' notes, read-only: this admission's IPD progress notes + the patient's recent OPD notes. */
+  getClinicalNotes(admissionId: string): Observable<ClinicalNotes> {
+    return this.http.get<ClinicalNotes>(`${this.base}/nutrition/admission/${admissionId}/clinical-notes`);
   }
   createAssessment(body: {
     admissionId: string; formType: ScreeningForm; weightKg?: number | null; heightCm?: number | null;

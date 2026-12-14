@@ -1,4 +1,5 @@
 <div class="dt-shell">
+  <app-admission-tabs [admissionId]="admissionId"></app-admission-tabs>
   <div class="dt-banner dt-banner-bad" *ngIf="errorMessage">{{ errorMessage }}</div>
 
   <!-- Drug-food interactions -->
@@ -74,6 +75,41 @@
         Interim from the nursing census {{ current.createdAt | date:'medium' }} — awaiting dietitian assessment.
       </div>
     </div>
+  </section>
+
+  <!-- Dietitian's assessment & notes (read-only for the bedside team) -->
+  <section class="dt-card">
+    <h3>Dietitian's assessment &amp; notes</h3>
+    <div *ngIf="screening" class="dt-plan">
+      <div class="dt-plan-head">
+        <span class="dt-plan-name">{{ formLabel[screening.formType] || screening.formType }} screening</span>
+        <span class="dt-pill" [class.dt-pill-critical]="screening.atRisk">
+          {{ screening.riskLevel || '—' }}{{ screening.riskScore !== null ? ' (' + screening.riskScore + ')' : '' }}
+        </span>
+      </div>
+      <div class="dt-macros">
+        <span *ngIf="screening.bmi">BMI {{ screening.bmi }}</span>
+        <span *ngIf="screening.weightKg">{{ screening.weightKg }} kg</span>
+        <span *ngIf="screening.energyKcal">target {{ screening.energyKcal }} kcal</span>
+        <span *ngIf="screening.proteinG">protein {{ screening.proteinG }}g</span>
+        <span *ngIf="screening.fluidMl">fluid {{ screening.fluidMl }}ml</span>
+      </div>
+      <div class="dt-row" *ngIf="screening.intervention"><strong>Intervention:</strong> <span class="dt-pre">{{ screening.intervention }}</span></div>
+      <div class="dt-row" *ngIf="screening.otherNutrients"><strong>Other nutrients:</strong> {{ screening.otherNutrients }}</div>
+      <div class="dt-row dt-sig">
+        {{ screening.assessedAt | date:'dd-MM-yyyy HH:mm' }}{{ screening.assessedBy ? ' · ' + screening.assessedBy : '' }}{{ screening.nextScreeningDue ? ' · re-screen ' + (screening.nextScreeningDue | date:'dd-MM') : '' }}
+      </div>
+    </div>
+    <div *ngIf="!screening" class="dt-empty">Not screened by the dietitian yet.</div>
+
+    <div class="dt-dn" *ngFor="let n of (showAllNotes ? dietitianNotes : dietitianNotes.slice(0, 5))">
+      <div class="dt-muted">{{ n.writtenAt | date:'dd-MM-yyyy HH:mm' }}{{ n.writtenBy ? ' · ' + n.writtenBy : '' }}</div>
+      <div class="dt-pre">{{ n.note }}</div>
+    </div>
+    <div *ngIf="screening && dietitianNotes.length === 0" class="dt-empty">No dietitian notes yet.</div>
+    <button type="button" class="dx-btn-link" *ngIf="dietitianNotes.length > 5" (click)="showAllNotes = !showAllNotes">
+      {{ showAllNotes ? 'Show fewer' : 'Show all ' + dietitianNotes.length + ' notes' }}
+    </button>
   </section>
 
   <!-- Today's orders -->

@@ -48,6 +48,12 @@
     <span>Doctor Orders</span>
   </a>
   <a class="admission-tab"
+     [routerLink]="['/ipd/admission', admissionId, 'diet']"
+     routerLinkActive="is-active">
+    <i class="pi pi-heart"></i>
+    <span>Diet</span>
+  </a>
+  <a class="admission-tab"
      [routerLink]="['/ipd/admission', admissionId, 'handover']"
      routerLinkActive="is-active">
     <i class="pi pi-users"></i>

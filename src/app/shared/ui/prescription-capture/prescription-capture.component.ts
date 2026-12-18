@@ -81,10 +81,12 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     '1-1-1', '1-0-1', '1-1-0', '0-1-1', '1-0-0', '0-0-1', '0-1-0', '2-2-2',
     '1/2-1/2-1/2', '1/2-0-1/2', '1/2-1/2-0', '1-1-1-1', '2-2-2-2',
     '5ml-5ml-5ml', 'Stat', 'Till Review', 'SOS', 'Daily',
+    'Once a week', 'Twice a week', 'Once in 2 weeks', 'Once a month',
   ];
   readonly durationOptions = [
     'Daily', '3 days', '5 days', '7 days', '10 days', '15 days', '30 days',
     '40 days', '45 days', '60 days', '90 days', '100 days',
+    '1 week', '2 weeks', '3 weeks', '1 month', '2 months', '3 months',
   ];
   /** Standard instructions; anything else is typed via "✎ Custom…". */
   readonly instructionOptions = [
@@ -430,11 +432,32 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     return counted > 0 ? total : null;
   }
 
-  /** First number found in the duration ("3 days" → 3, "7" → 7, "Daily" → null). */
+  /** Duration in days: "3 days" → 3, "7" → 7, "2 weeks" → 14, "1 month" → 30,
+   *  "Daily" → null. A month counts as 30 days. */
   private parseDurationDays(dur: any): number | null {
     if (dur == null) return null;
-    const m = String(dur).match(/\d+(\.\d+)?/);
-    return m ? Number(m[0]) : null;
+    const s = String(dur).toLowerCase();
+    const m = s.match(/\d+(\.\d+)?/);
+    if (!m) return null;
+    const n = Number(m[0]);
+    if (/week|wk/.test(s)) return n * 7;
+    if (/month|mon\b/.test(s)) return n * 30;
+    return n;
+  }
+
+  /** Doses spaced over several days: "Once a week" → 1 dose every 7 days,
+   *  "Twice a week" → 2 every 7, "Once in 2 weeks" → 1 every 14,
+   *  "Once a month" → 1 every 30. Null for day patterns like "1-0-1". */
+  private parseSpacedFrequency(freq: any): { doses: number; everyDays: number } | null {
+    const f = String(freq ?? '').trim().toLowerCase();
+    if (!f) return null;
+    const doses = /\btwice\b/.test(f) ? 2 : /\bthrice\b/.test(f) ? 3 : /\bonce\b|\bweekly\b|\bmonthly\b/.test(f) ? 1 : null;
+    if (doses == null) return null;
+    const weeks = f.match(/(\d+)\s*weeks?/);
+    if (weeks) return { doses, everyDays: Number(weeks[1]) * 7 };
+    if (/week/.test(f)) return { doses, everyDays: 7 };
+    if (/month/.test(f)) return { doses, everyDays: 30 };
+    return null;
   }
 
   /** Rows whose Qty the doctor typed by hand (keyed by the row control, so
@@ -466,8 +489,15 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     if (this.manualQtyRows.has(row)) return;
     const unit = row.get('quantityUnit')?.value || 'nos';
     if (unit !== 'nos' && !/ml/i.test(String(freq ?? ''))) return;
-    const perDay = this.parseFrequencyPerDay(freq);
     const days = this.parseDurationDays(row.get('duration')?.value);
+    // Weekly / fortnightly / monthly doses: count the doses that fall in the
+    // duration (once a week for 30 days → 5).
+    const spaced = this.parseSpacedFrequency(freq);
+    if (spaced) {
+      if (days != null) row.get('quantity')?.setValue(Math.ceil((days * spaced.doses) / spaced.everyDays));
+      return;
+    }
+    const perDay = this.parseFrequencyPerDay(freq);
     if (perDay != null && days != null) {
       row.get('quantity')?.setValue(Math.round(perDay * days * 100) / 100);
     }

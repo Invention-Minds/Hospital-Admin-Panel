@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges, SimpleChanges, Output, EventEmitter, HostListener, ViewChildren, ElementRef, QueryList, ViewChild } from '@angular/core';
+import { inject, Component, Input, OnChanges, SimpleChanges, Output, EventEmitter, HostListener, ViewChildren, ElementRef, QueryList, ViewChild } from '@angular/core';
 import { trigger, state, style, transition, animate, query, stagger } from '@angular/animations';
 import { AppointmentConfirmService } from '../../../services/appointment-confirm.service';
 import { DoctorServiceService } from '../../../services/doctor-details/doctor-service.service';
@@ -19,7 +19,8 @@ import { openServerPdf, serverPdfErrorMessage } from '../../../shared/pdf/open-s
 import { getJmrhPdfBranding, JmrhPdfBranding } from '../../../shared/pdf/jmrh-letterhead';
 import { keepHeadingsWithContent, OPD_ASSESSMENT_PDF_STYLES } from '../../../shared/pdf/opd-assessment-pdf';
 import { buildSavedVisitSummaryContent, resolveVisitRecords } from '../../../shared/pdf/opd-visit-summary-pdf';
-import { forkJoin, Subscription } from 'rxjs';
+import { firstValueFrom, forkJoin, Subscription } from 'rxjs';
+import { OpthPresService } from '../../../services/ophthamology-prescription/opth-pres.service';
 import { app } from '../../../../../server';
 import { HealthCheckupServiceService } from '../../../services/health-checkup/health-checkup-service.service';
 import { AlertService } from '../../../services/alert.service';
@@ -623,9 +624,21 @@ export class TodayConsultationsComponent {
       const rB = this.priorityRank[b.priority || 'normal'] ?? 9;
       if (rA !== rB) return rA - rB;
 
-      // 3. Sort by appointment time
-      return this.parseTimeToMinutes(a.time) - this.parseTimeToMinutes(b.time);
+      // 3. First come, first served: by check-in time
+      return this.queueMinutes(a) - this.queueMinutes(b);
     });
+  }
+
+  /**
+   * Queue position in minutes since midnight: when the patient checked in,
+   * or their booked slot time if no check-in time was recorded.
+   */
+  private queueMinutes(a: any): number {
+    if (a.checkedInTime) {
+      const t = new Date(a.checkedInTime);
+      if (!isNaN(t.getTime())) return t.getHours() * 60 + t.getMinutes() + t.getSeconds() / 60;
+    }
+    return a.time ? this.parseTimeToMinutes(a.time) : Number.MAX_SAFE_INTEGER;
   }
 
   private mergeTodayPriorities(): void {
@@ -1291,9 +1304,7 @@ export class TodayConsultationsComponent {
       if (a.endConsultation && !b.endConsultation) return 1;
       if (!a.endConsultation && b.endConsultation) return -1;
 
-      const timeA = this.parseTimeToMinutes(a.time);
-      const timeB = this.parseTimeToMinutes(b.time);
-      return timeA - timeB;
+      return this.queueMinutes(a) - this.queueMinutes(b);
     });
 
     // Step 3: Wait for DOM update, then calculate new positions
@@ -2664,9 +2675,24 @@ export class TodayConsultationsComponent {
     }
     if (!(await this.downloadOtp.verify('Visit summary PDF'))) return;
 
+    this.printingSummary = true;
+
+    // Eye-department visits: the server summary has no ophthalmology section,
+    // so print the full eye record (spectacle card, EOM, diagrams, drops) from
+    // the saved data in the browser instead.
+    if (this.isOphthalmologyDept) {
+      try {
+        if (await this.printEyeVisitSummary(data)) return;
+      } catch (err) {
+        console.error('eye visit summary print failed', err);
+        this.printingSummary = false;
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Could not build the visit summary.' });
+        return;
+      }
+    }
+
     // Same PDF the patient gets on WhatsApp, built on the server in the doctor
     // mobile app's design. Stamped with the Download ID like other downloads.
-    this.printingSummary = true;
     this.appointmentService.getVisitSummaryPdf(id).subscribe({
       next: async (blob: Blob) => {
         try { await openServerPdf(blob, `VisitSummary_${data.date}.pdf`); }
@@ -2678,6 +2704,31 @@ export class TodayConsultationsComponent {
         this.messageService.add({ severity: 'error', summary: 'Error', detail });
       },
     });
+  }
+
+  private opthPres = inject(OpthPresService);
+
+  /**
+   * Browser-built summary for a visit that has an eye record. Returns false
+   * when the visit has none, so the caller falls back to the server PDF.
+   */
+  private async printEyeVisitSummary(data: any): Promise<boolean> {
+    if (!data?.prnNumber) return false;
+    const res: any = await firstValueFrom(this.appointmentService.getDetailsByPRN(data.prnNumber));
+    const { eyeRecord } = resolveVisitRecords({
+      assessments: res?.opdAssessments ?? [],
+      eyeRecords: res?.ophthalmologyPrescriptions ?? [],
+      date: data.date,
+      appointmentId: data.id ?? null,
+    });
+    if (!eyeRecord) return false;
+
+    const dropsRes: any = await firstValueFrom(this.opthPres.getDrops(data.id)).catch(() => null);
+    const pdfMake = await loadPdfMake();
+    const docDefinition = await this.buildVisitSummaryDocDefinition(data, res, dropsRes?.records ?? []);
+    pdfMake.createPdf(docDefinition).open();
+    this.printingSummary = false;
+    return true;
   }
 
   /** Previous browser-built (pdfmake) visit summary — replaced by the server
@@ -2765,7 +2816,7 @@ export class TodayConsultationsComponent {
    * layout — otherwise their notes would print blank. Both go on the
    * visit-summary letterhead.
    */
-  private async buildVisitSummaryDocDefinition(data: any, res: any): Promise<any> {
+  private async buildVisitSummaryDocDefinition(data: any, res: any, eyeDrops: any[] = []): Promise<any> {
     const { date } = data;
     const brand = await getJmrhPdfBranding();
 
@@ -2780,7 +2831,8 @@ export class TodayConsultationsComponent {
     const prescriptions = (res?.prescriptionData ?? []).filter((p: any) => p.prescribedDate === date);
     const investigationOrders = (res?.investigationOrders ?? []).filter((o: any) => o.date === date);
 
-    if (assessment) {
+    // An eye visit with no OPD note still prints its eye record.
+    if (assessment || eyeRecord) {
       return {
         pageSize: 'A4',
         pageMargins: brand.pageMargins,
@@ -2788,8 +2840,9 @@ export class TodayConsultationsComponent {
         images: brand.images,
         footer: brand.footer,
         content: buildSavedVisitSummaryContent({
-          assessment,
+          assessment: assessment ?? {},
           eyeRecord,
+          eyeDrops,
           prescriptions,
           investigationOrders,
           fallbackPatientName: res?.patientData?.name || data?.patientName,

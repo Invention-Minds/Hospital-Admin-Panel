@@ -1,0 +1,72 @@
+<div class="cs-page">
+  <div class="cs-page-head">
+    <div>
+      <a routerLink="/case-studies" class="cs-muted"><i class="pi pi-arrow-left"></i> Case studies</a>
+      <h1>Research access</h1>
+      <p class="cs-muted">Case studies are built from every doctor's visits. Choose who reviews them (research doctors) and who sits on the research committee.</p>
+    </div>
+  </div>
+
+  <div class="cs-error" *ngIf="error">{{ error }}</div>
+  <div class="cs-empty" *ngIf="loading">Loading…</div>
+
+  <div class="cs-detail" *ngIf="!loading">
+    <section class="cs-card">
+      <h3><i class="pi pi-user-edit"></i> Research doctors <span class="cs-muted">({{ researchCount }})</span></h3>
+      <p class="cs-muted">
+        Research doctors see every case study from all departments, write them up (with AI help) and mark them final.
+      </p>
+      <div class="cs-filters" style="margin-top: 10px">
+        <div style="flex: 1 1 220px"><input class="cs-input" [(ngModel)]="doctorQ" placeholder="Search doctor or department" /></div>
+        <label style="display: flex; gap: 6px; align-items: center; margin: 0"><input type="checkbox" [(ngModel)]="showOnlyResearch" /> Only research doctors</label>
+      </div>
+      <div class="cs-table-wrap" style="max-height: 60vh; overflow-y: auto">
+        <table class="cs-table">
+          <thead><tr><th>Doctor</th><th>Department</th><th>Since</th><th>Research doctor</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let d of filteredDoctors">
+              <td>{{ d.name }}<div class="cs-muted" *ngIf="!d.userId">No login linked</div></td>
+              <td>{{ d.departmentName }}</td>
+              <td>{{ d.isResearchDoctor && d.researchEnabledAt ? (d.researchEnabledAt | date: 'dd MMM yy') : '—' }}</td>
+              <td><input type="checkbox" [checked]="d.isResearchDoctor" [disabled]="saving['d' + d.id]" (change)="toggleDoctor(d)" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="cs-card">
+      <h3><i class="pi pi-users"></i> Research committee</h3>
+      <p class="cs-muted">
+        Committee members see every finalised case study from all research doctors (read-only, de-identified) and can export them.
+        To create a committee-only login, add a user in Settings with sub-admin type <b>Research Committee</b>.
+      </p>
+
+      <div class="cs-picker" style="margin: 10px 0">
+        <input class="cs-input" [(ngModel)]="userQ" (ngModelChange)="onUserQuery($event)" placeholder="Add an existing user — search name, username or employee ID" />
+        <div class="cs-picker-list" *ngIf="userResults.length">
+          <button *ngFor="let u of userResults" (click)="setMember(u.id, true)" [disabled]="u.isResearchCommittee || u.subAdminType === 'Research Committee'">
+            <b>{{ u.fullName || u.username }}</b> <span class="cs-muted">{{ u.username }} · {{ u.subAdminType || u.role }}</span>
+            <span *ngIf="u.isResearchCommittee || u.subAdminType === 'Research Committee'" class="cs-muted"> — already a member</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="cs-empty" *ngIf="!committee.length">No committee members yet.</div>
+      <table class="cs-table" *ngIf="committee.length">
+        <thead><tr><th>User</th><th>Type</th><th></th></tr></thead>
+        <tbody>
+          <tr *ngFor="let u of committee">
+            <td>{{ u.fullName || u.username }}<div class="cs-muted">{{ u.username }}<ng-container *ngIf="!u.isActive"> · inactive</ng-container></div></td>
+            <td>{{ u.subAdminType === 'Research Committee' ? 'Committee login' : (u.subAdminType || u.role) + ' + committee' }}</td>
+            <td>
+              <button class="cs-btn cs-btn-danger" *ngIf="u.isResearchCommittee" (click)="setMember(u.id, false)" [disabled]="saving['u' + u.id]">Remove</button>
+              <span class="cs-muted" *ngIf="!u.isResearchCommittee">Change the user type in Settings</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="cs-muted" style="margin-top: 10px">Super admins always have committee access.</p>
+    </section>
+  </div>
+</div>

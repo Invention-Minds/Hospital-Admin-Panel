@@ -5,6 +5,13 @@ import { MessageService } from 'primeng/api';
 import { getJmrhPdfBranding } from '../../shared/pdf/jmrh-letterhead';
 import { DownloadOtpService } from '../../shared/download-otp/download-otp.service';
 import { DiagnosisCodeMasterService } from '../../services/diagnosis-code-master.service';
+import {
+  buildEyeRecordPdf,
+  GLASS_OPTIONS,
+  joinGlassOptions,
+  nearPower,
+  parseGlassOptions,
+} from '../../shared/pdf/eye-record-pdf';
 type DiagramType = 'eye' | 'cornea' | 'fundus' | 'vf' | 'eom' | 'gonio';
 interface DiagramColorGroup {
   color: string;
@@ -121,6 +128,43 @@ export class OphthamologyTemplateComponent {
   srDvRows   = buildPowerRows('sr');
   srAddRows  = buildPowerRows('srAdd');
 
+  // ─── Spectacle card (Current Power of Glass / Subjective Refraction) ───
+  // Laid out like the hospital's paper card: Right | Left side by side, D.V
+  // and N.V rows. The doctor enters ADD; N.V = D.V + ADD is worked out.
+  readonly GLASS_OPTIONS = GLASS_OPTIONS;
+  readonly cardSides: ('R' | 'L')[] = ['R', 'L'];
+  readonly cardColumns: { label: string; key: string; va?: boolean }[] = [
+    { label: 'SPH', key: 'Sph' },
+    { label: 'CYL', key: 'Cyl' },
+    { label: 'AXIS', key: 'Axis' },
+    { label: 'VA', key: 'VA', va: true },
+  ];
+
+  nearPowerFor(prefix: string, side: 'R' | 'L') {
+    return nearPower(this.pres, prefix, side);
+  }
+
+  /** Card tick-boxes live in one text column (curType / srType). */
+  isGlassOption(typeKey: string, option: string): boolean {
+    return parseGlassOptions(this.pres[typeKey]).selected.includes(option);
+  }
+
+  toggleGlassOption(typeKey: string, option: string, on: boolean) {
+    const { selected, other } = parseGlassOptions(this.pres[typeKey]);
+    const next = on ? [...selected, option] : selected.filter((o) => o !== option);
+    this.pres[typeKey] = joinGlassOptions(next, other);
+  }
+
+  glassOther(typeKey: string): string {
+    return parseGlassOptions(this.pres[typeKey]).other;
+  }
+
+  setGlassOther(typeKey: string, text: string) {
+    const { selected } = parseGlassOptions(this.pres[typeKey]);
+    // A comma would split into a new item on the next read — keep it one note.
+    this.pres[typeKey] = joinGlassOptions(selected, (text || '').replace(/,/g, ' '));
+  }
+
 
 
 
@@ -208,6 +252,10 @@ export class OphthamologyTemplateComponent {
     pupilReactionR: '',
     pupilReactionL: '',
     diagnosisList: [],
+    // Free-text diagnosis, one per line (alongside the ICD-10 picks).
+    diagnosis: '',
+    // Spectacle-card tick-boxes for Current Power of Glass.
+    curType: '',
   };
 
   // VISUAL ACUITY OPTIONS (static but extendable)
@@ -1151,333 +1199,17 @@ export class OphthamologyTemplateComponent {
    *     (withHeader = false) and just appends the eye record to the note.
    */
   buildEyePdfContent(data: any, withHeader: boolean): any[] {
-    const get = (v: any) => (v && v !== "" ? v : "-");
-
-    const now = new Date();
-
-    /* ================= PARSE DIAGNOSIS ================= */
-    let diagList: any[] = [];
-    try {
-      if (Array.isArray(data.diagnosisList)) {
-        diagList = data.diagnosisList;
-      } else if (typeof data.diagnosisList === "string") {
-        diagList = JSON.parse(data.diagnosisList || "[]");
-      }
-    } catch {
-      diagList = [];
-    }
-
-    /* ================= BUILD CONTENT DYNAMICALLY ================= */
-    const content: any[] = [];
-
-    /* ---------- HEADER ----------
-       Only on the standalone print. Inside the OPD note the patient strip is
-       already at the top of the document, so we just title the section. */
-    if (withHeader) {
-      // Hospital identity comes from the letterhead background — title only here.
-      content.push(
-        { text: "OPHTHALMOLOGY PRESCRIPTION", style: "subheader", alignment: "center", margin: [0, 2, 0, 12] }
-      );
-
-      content.push({
-        table: {
-          widths: ["*", "*"],
-          body: [
-            [`Patient: ${get(data.patientName)}`, `PRN: ${get(data.prn)}`],
-            [`Age/Gender: ${get(data.patientAge)} / ${get(data.patientGender)}`, `Date: ${now.toLocaleDateString()}`]
-          ]
-        },
-        layout: "lightHorizontalLines",
-        margin: [0, 0, 0, 15]
-      });
-    } else {
-      content.push({ text: "Ophthalmology", style: "sectionHeader" });
-    }
-
-    /* ================= WORK-UP GATE =================
-       An optometrist's refraction is provisional until the doctor verifies
-       it. Unverified measurements are withheld from the printed prescription
-       so a mis-entry can never leave the building as the doctor's word. */
-    const workupOnPrint = !this.hasWorkup || this.isWorkupVerified;
-    if (!workupOnPrint) {
-      content.push({
-        text: 'Refraction work-up pending doctor verification — measurements withheld from this printout.',
-        italics: true,
-        color: '#7a5300',
-        margin: [0, 0, 0, 12],
-      });
-    }
-
-    /* ================= VISUAL ACUITY ================= */
-    if (this.printSections.va && workupOnPrint) {
-      content.push(
-        { text: "Visual Acuity", style: "sectionHeader" },
-        {
-          table: {
-            widths: ["*", "*", "*"],
-            body: [
-              ["Type", "Right", "Left"],
-              ["Unaided", get(data.uaVr), get(data.uaVl)],
-              ["With Glasses", get(data.glVr), get(data.glVl)],
-              ["Near", get(data.nearVr), get(data.nearVl)]
-            ]
-          },
-          layout: "lightHorizontalLines",
-          margin: [0, 0, 0, 15]
-        }
-      );
-    }
-
-    /* ================= CURRENT POWER OF GLASS ================= */
-    if (this.printSections.cgp && workupOnPrint) {
-      content.push(
-        { text: "Current Power of Glass (Distance Vision)", style: "sectionHeader" },
-        {
-          table: {
-            widths: ["*", "*", "*", "*", "*"],
-            body: [
-              ["Eye", "Sph", "Cyl", "Axis", "V/A"],
-              ["Right", get(data.curSphR), get(data.curCylR), get(data.curAxisR), get(data.curVAR)],
-              ["Left", get(data.curSphL), get(data.curCylL), get(data.curAxisL), get(data.curVAL)]
-            ]
-          },
-          layout: "lightHorizontalLines",
-          margin: [0, 0, 0, 10]
-        },
-        { text: "ADD Power", style: "sectionHeader" },
-        {
-          table: {
-            widths: ["*", "*", "*", "*", "*"],
-            body: [
-              ["Eye", "ADD Sph", "ADD Cyl", "Axis", "V/A"],
-              ["Right", get(data.curAddSphR), get(data.curAddCylR), get(data.curAddAxisR), get(data.curAddVAR)],
-              ["Left", get(data.curAddSphL), get(data.curAddCylL), get(data.curAddAxisL), get(data.curAddVAL)]
-            ]
-          },
-          layout: "lightHorizontalLines",
-          margin: [0, 0, 0, 10]
-        },
-        { text: `IPD: ${get(data.curIPD)}`, margin: [0, 0, 0, 15] }
-      );
-    }
-
-    /* ================= AUTO REFRACTION ================= */
-    if (this.printSections.ar && workupOnPrint) {
-      content.push(
-        { text: "Auto Refraction (AR) — Before Dilation", style: "sectionHeader" },
-        {
-          table: {
-            widths: ["*", "*", "*", "*", "*"],
-            body: [
-              ["Eye", "Sph", "Cyl", "Axis", "V/A"],
-              ["Right", get(data.arSphR), get(data.arCylR), get(data.arAxisR), get(data.arVAR)],
-              ["Left", get(data.arSphL), get(data.arCylL), get(data.arAxisL), get(data.arVAL)]
-            ]
-          },
-          layout: "lightHorizontalLines",
-          margin: [0, 0, 0, 10]
-        },
-        { text: `AR IPD: ${get(data.arIPD)}`, margin: [0, 0, 0, 15] }
-      );
-
-      // Only print the dilated reading when one was actually taken.
-      const hasDilatedAr = [
-        data.arDilSphR, data.arDilCylR, data.arDilAxisR, data.arDilVAR,
-        data.arDilSphL, data.arDilCylL, data.arDilAxisL, data.arDilVAL, data.arDilIPD,
-      ].some((v) => v !== null && v !== undefined && v !== '');
-
-      if (hasDilatedAr) {
-        content.push(
-          { text: "Auto Refraction (AR) — After Dilation", style: "sectionHeader" },
-          {
-            table: {
-              widths: ["*", "*", "*", "*", "*"],
-              body: [
-                ["Eye", "Sph", "Cyl", "Axis", "V/A"],
-                ["Right", get(data.arDilSphR), get(data.arDilCylR), get(data.arDilAxisR), get(data.arDilVAR)],
-                ["Left", get(data.arDilSphL), get(data.arDilCylL), get(data.arDilAxisL), get(data.arDilVAL)]
-              ]
-            },
-            layout: "lightHorizontalLines",
-            margin: [0, 0, 0, 10]
-          },
-          { text: `AR IPD: ${get(data.arDilIPD)}`, margin: [0, 0, 0, 15] }
-        );
-      }
-    }
-
-    /* ================= SUBJECTIVE REFRACTION ================= */
-    if (this.printSections.sr && workupOnPrint) {
-      content.push(
-        { text: "Subjective Refraction (SR)", style: "sectionHeader" },
-        {
-          table: {
-            widths: ["*", "*", "*", "*", "*"],
-            body: [
-              ["Eye", "Sph", "Cyl", "Axis", "V/A"],
-              ["Right", get(data.srSphR), get(data.srCylR), get(data.srAxisR), get(data.srVAR)],
-              ["Left", get(data.srSphL), get(data.srCylL), get(data.srAxisL), get(data.srVAL)]
-            ]
-          },
-          layout: "lightHorizontalLines",
-          margin: [0, 0, 0, 10]
-        },
-        { text: "ADD Power", style: "sectionHeader" },
-        {
-          table: {
-            widths: ["*", "*", "*", "*", "*"],
-            body: [
-              ["Eye", "ADD Sph", "ADD Cyl", "Axis", "V/A"],
-              ["Right", get(data.srAddSphR), get(data.srAddCylR), get(data.srAddAxisR), get(data.srAddVAR)],
-              ["Left", get(data.srAddSphL), get(data.srAddCylL), get(data.srAddAxisL), get(data.srAddVAL)]
-            ]
-          },
-          layout: "lightHorizontalLines",
-          margin: [0, 0, 0, 10]
-        },
-        { text: `SR IPD: ${get(data.srIPD)} | SR Type: ${get(data.srType)}`, margin: [0, 0, 0, 15] }
-      );
-    }
-
-    /* ================= IOP ================= */
-    if (this.printSections.iop && workupOnPrint) {
-      content.push(
-        { text: "IOP / NCT", style: "sectionHeader" },
-        {
-          table: {
-            widths: ["*", "*"],
-            body: [
-              ["Right", get(data.iopR)],
-              ["Left", get(data.iopL)]
-            ]
-          },
-          layout: "lightHorizontalLines",
-          margin: [0, 0, 0, 15]
-        }
-      );
-    }
-
-    /* ================= DROPS INSTILLED IN OPD ================= */
-    if (this.printSections.drops && this.drops.length) {
-      content.push(
-        { text: "Drops Instilled in OPD", style: "sectionHeader" },
-        {
-          table: {
-            widths: ["auto", "*", "auto", "auto", "auto", "*"],
-            body: [
-              ["Time", "Drug", "Eye", "Drops", "Purpose", "Given by"],
-              ...this.drops.map((d) => [
-                new Date(d.instilledAt).toLocaleTimeString(),
-                d.drugName,
-                d.eye,
-                String(d.dropCount),
-                d.purpose || "-",
-                d.instilledBy || "-",
-              ]),
-            ],
-          },
-          layout: "lightHorizontalLines",
-          margin: [0, 0, 0, 15],
-        }
-      );
-    }
-
-    /* ================= EXAMINATION ================= */
-    if (this.printSections.exam) {
-      content.push(
-        { text: "Eye Examination", style: "sectionHeader" },
-        {
-          table: {
-            widths: ["*", "*", "*"],
-            body: [
-              ["Field", "Right", "Left"],
-              ["Eyelids & Adnexa", get(data.eyelidsR), get(data.eyelidsL)],
-              ["EOM", get(data.eomR), get(data.eomL)],
-              ["Cornea", get(data.corneaR), get(data.corneaL)],
-              ["Anterior Chamber", get(data.anteriorChR), get(data.anteriorChL)],
-              ["Conjunctiva", get(data.conjunctivaR), get(data.conjunctivaL)],
-              ["Sclera", get(data.scleraR), get(data.scleraL)],
-              ["Iris", get(data.irisR), get(data.irisL)],
-              ["Pupil", get(data.pupilR), get(data.pupilL)],
-              ["Lens", get(data.lensR), get(data.lensL)],
-              ["Fundus", get(data.fundusR), get(data.fundusL)]
-            ]
-          },
-          layout: "lightHorizontalLines",
-          margin: [0, 0, 0, 15]
-        }
-      );
-    }
-
-    /* ================= PUPILLARY ================= */
-    if (this.printSections.pupil) {
-      content.push(
-        { text: "Pupillary Reaction", style: "sectionHeader" },
-        {
-          table: {
-            widths: ["*", "*"],
-            body: [
-              ["Right", get(data.pupilReactionR)],
-              ["Left", get(data.pupilReactionL)]
-            ]
-          },
-          layout: "lightHorizontalLines",
-          margin: [0, 0, 0, 15]
-        }
-      );
-    }
-
-    /* ================= DIAGNOSIS ================= */
-    if (this.printSections.diagnosis && diagList.length) {
-      content.push(
-        { text: "Diagnosis", style: "sectionHeader" },
-        { ul: diagList.map((d: any) => `${d.code} - ${d.label}`), margin: [0, 0, 0, 10] }
-      );
-    }
-
-    /* ================= PLAN ================= */
-    if (this.printSections.plan) {
-      content.push(
-        { text: "Advice", style: "sectionHeader" },
-        { text: get(data.advice), margin: [0, 0, 0, 8] },
-        { text: "Review After", style: "sectionHeader" },
-        { text: get(data.reviewAfter), margin: [0, 0, 0, 10] }
-      );
-    }
-
-    /* ================= DOCTOR SIGNATURE ================= */
-    if (data.doctor?.signBase64) {
-      content.push({
-        margin: [0, 30, 0, 0],
-        columns: [
-          { text: "" },
-          {
-            width: 200,
-            stack: [
-              {
-                image: data.doctor.signBase64,
-                width: 120,
-                alignment: "right"
-              },
-              {
-                text: data.doctor.name || "",
-                alignment: "right",
-                bold: true,
-                margin: [0, 5, 0, 0]
-              },
-              {
-                text: "Consultant Ophthalmologist",
-                alignment: "right",
-                fontSize: 10
-              }
-            ]
-          }
-        ]
-      });
-    }
-
-
-    return content;
+    // Shared builder — Today's consultations and Patient Info print the saved
+    // record through the same function, so every eye print looks the same.
+    return buildEyeRecordPdf({
+      data,
+      withHeader,
+      sections: this.printSections,
+      workupOnPrint: !this.hasWorkup || this.isWorkupVerified,
+      drops: this.drops,
+      eom: this.eom,
+      marks: this.marks,
+    });
   }
 
   /**
@@ -1919,28 +1651,67 @@ export class OphthamologyTemplateComponent {
     };
 
 
-  /* ---------------- DRAWING ---------------- */
-  placeMark(event: MouseEvent, eye: EyeSide) {
-    if (!this.selectedColorGroup || !this.selectedLabel) return;
+  /* ---------------- DRAWING ----------------
+     Press and drag draws a line; a simple tap still places one dot. A line is
+     stored as closely spaced dots, so it saves and prints like any other mark. */
+  private drawing: { eye: EyeSide; svg: SVGSVGElement; last: { x: number; y: number }; stroke: number } | null = null;
+  private strokeSeq = 0;
+  /** Which drag each on-screen mark came from, so Undo can remove a whole line. */
+  private markStroke = new WeakMap<DiagramMark, number>();
 
-    const svg = event.currentTarget as SVGSVGElement;
-
+  private svgPoint(svg: SVGSVGElement, event: PointerEvent): { x: number; y: number } {
     const pt = svg.createSVGPoint();
     pt.x = event.clientX;
     pt.y = event.clientY;
+    const p = pt.matrixTransform(svg.getScreenCTM()!.inverse());
+    return { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 };
+  }
 
-    const cursor = pt.matrixTransform(svg.getScreenCTM()!.inverse());
-
-    this.marks.push({
+  private addMark(eye: EyeSide, p: { x: number; y: number }, stroke: number) {
+    const mark: DiagramMark = {
       diagram: this.selectedDiagram,
       eye,
-      x: cursor.x,
-      y: cursor.y,
+      x: p.x,
+      y: p.y,
       color: this.selectedColorGroup.color,
       label: this.selectedLabel,
       size: this.brushSize
-    });
-    console.log("Placed mark:", this.marks[this.marks.length - 1]);
+    };
+    this.marks.push(mark);
+    this.markStroke.set(mark, stroke);
+  }
+
+  startDrawMark(event: PointerEvent, eye: EyeSide) {
+    if (!this.selectedColorGroup || !this.selectedLabel) return;
+    const svg = event.currentTarget as SVGSVGElement;
+    svg.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+    const p = this.svgPoint(svg, event);
+    const stroke = ++this.strokeSeq;
+    this.drawing = { eye, svg, last: p, stroke };
+    this.addMark(eye, p, stroke);
+  }
+
+  moveDrawMark(event: PointerEvent) {
+    const d = this.drawing;
+    if (!d) return;
+    const p = this.svgPoint(d.svg, event);
+    // Dots half a brush apart overlap into a continuous line.
+    const step = Math.max(1, Number(this.brushSize) * 0.5);
+    const dx = p.x - d.last.x;
+    const dy = p.y - d.last.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < step) return;
+    const n = Math.floor(dist / step);
+    for (let i = 1; i <= n; i++) {
+      const q = { x: d.last.x + (dx * i * step) / dist, y: d.last.y + (dy * i * step) / dist };
+      this.addMark(d.eye, { x: Math.round(q.x * 10) / 10, y: Math.round(q.y * 10) / 10 }, d.stroke);
+    }
+    d.last = { x: d.last.x + (dx * n * step) / dist, y: d.last.y + (dy * n * step) / dist };
+  }
+
+  endDrawMark() {
+    this.drawing = null;
   }
   selectColorGroup(cg: DiagramColorGroup) {
     this.selectedColorGroup = cg;
@@ -1959,9 +1730,16 @@ export class OphthamologyTemplateComponent {
 
 
   undo() {
+    // A dragged line is many marks — Undo removes the whole line. Marks loaded
+    // from a saved record carry no stroke, so they come off one at a time.
     for (let i = this.marks.length - 1; i >= 0; i--) {
       if (this.marks[i].diagram === this.selectedDiagram) {
-        this.marks.splice(i, 1);
+        const stroke = this.markStroke.get(this.marks[i]);
+        if (stroke === undefined) {
+          this.marks.splice(i, 1);
+        } else {
+          this.marks = this.marks.filter((m) => this.markStroke.get(m) !== stroke);
+        }
         break;
       }
     }

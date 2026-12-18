@@ -1,10 +1,11 @@
 // patient-info.component.ts
-import { Component, OnInit, Input, EventEmitter, Output, ViewChild, ElementRef, ChangeDetectorRef } from '@angular/core';
+import { inject, Component, OnInit, Input, EventEmitter, Output, ViewChild, ElementRef, ChangeDetectorRef } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AppointmentConfirmService } from '../../services/appointment-confirm.service';
 import {
   assessmentDetailBlocks,
   assessmentTemplatedGroups,
+  buildSavedVisitSummaryContent,
   eyeRecordPdfBlocks,
   eyeTable,
   eyeVaTable,
@@ -17,6 +18,9 @@ import { DownloadOtpService } from '../../shared/download-otp/download-otp.servi
 import { firstValueFrom } from 'rxjs';
 import { openServerPdf, serverPdfErrorMessage } from '../../shared/pdf/open-server-pdf';
 import { AlertService } from '../../services/alert.service';
+import { OpthPresService } from '../../services/ophthamology-prescription/opth-pres.service';
+import { getJmrhPdfBranding } from '../../shared/pdf/jmrh-letterhead';
+import { keepHeadingsWithContent, OPD_ASSESSMENT_PDF_STYLES } from '../../shared/pdf/opd-assessment-pdf';
 
 
 
@@ -388,6 +392,15 @@ export class PatientInfoComponent implements OnInit {
     // (current visit-summary design). Only visits with no OPD note and no
     // doctor note (server answers 409) fall back to the old browser layout.
     const id = apptId ?? this.opdDates.find((v: any) => v.date === date)?.notes?.id ?? null;
+
+    // Eye-department visits: the server summary has no ophthalmology section,
+    // so build the summary here from the saved records, eye record included.
+    this.resolveVisitRecords(date, apptId);
+    if (this.selectedEyeRecord) {
+      await this.openEyeVisitSummary(date, id);
+      return;
+    }
+
     if (id) {
       try {
         const blob = await firstValueFrom(this.patientService.getVisitSummaryPdf(id));
@@ -432,6 +445,35 @@ export class PatientInfoComponent implements OnInit {
       this.selectedTransfusion
     );
     pdfMake.createPdf(docDefinition).open(); // or .print(), .download()
+  }
+
+  private opthPres = inject(OpthPresService);
+
+  /** Summary for a visit with an eye record — same builder as Today's print. */
+  private async openEyeVisitSummary(date: string, appointmentId: number | null) {
+    const [pdfMake, brand, dropsRes] = await Promise.all([
+      loadPdfMake(),
+      getJmrhPdfBranding(),
+      appointmentId ? firstValueFrom(this.opthPres.getDrops(appointmentId)).catch(() => null) : Promise.resolve(null),
+    ]);
+    const docDefinition: any = {
+      pageSize: 'A4',
+      pageMargins: brand.pageMargins,
+      background: brand.background,
+      images: brand.images,
+      footer: brand.footer,
+      content: buildSavedVisitSummaryContent({
+        assessment: this.selectedAssessment ?? {},
+        eyeRecord: this.selectedEyeRecord,
+        eyeDrops: (dropsRes as any)?.records ?? [],
+        prescriptions: (this.prescription ?? []).filter((p: any) => p.prescribedDate === date),
+        investigationOrders: (this.investigationOrders ?? []).filter((o: any) => o.date === date),
+        fallbackPatientName: this.patientData?.name,
+      }),
+      styles: OPD_ASSESSMENT_PDF_STYLES,
+      pageBreakBefore: keepHeadingsWithContent,
+    };
+    pdfMake.createPdf(docDefinition).open();
   }
 
   generatePdfWithPatient(patient: any, vitals: any, visit: any,filteredInvestigationOrders:any[], history:any, prescriptions: any[], transfusion: any[]) {
@@ -708,6 +750,7 @@ export class PatientInfoComponent implements OnInit {
         header: { fontSize: 16, bold: true },
         title: { fontSize: 18, bold: true, margin: [0, 20, 0, 10] },
         section: { fontSize: 14, bold: true, margin: [0, 15, 0, 5] },
+        sectionHeader: { fontSize: 12, bold: true, margin: [0, 10, 0, 5] },
         patientInfo: { margin: [0, 10, 0, 10] }
       }
     };

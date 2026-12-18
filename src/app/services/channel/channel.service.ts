@@ -45,6 +45,10 @@ export class ChannelService {
   getDoctorsByChannel(channelId: string): Observable<any> {
     return this.http.get(`${this.baseUrl}/${channelId}/doctors`);
   }
+  /** TV queue for one doctor on this channel — display-only login, today's checked-in patients. */
+  getChannelQueue(channelId: string, doctorId: number): Observable<any> {
+    return this.http.get(`${environment.apiUrl}/channel-display/${channelId}/doctors/${doctorId}/queue`);
+  }
   getChannelsByDoctor(doctorId: number): Observable<any> {
     return this.http.get(`${this.baseUrl}/${doctorId}/channels`);
   }

@@ -3,6 +3,7 @@ import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { SettingsComponent } from "../settings/settings/settings.component";
 import { AppointmentConfirmService } from '../services/appointment-confirm.service';
+import { ResearchCaseService } from '../services/research-case.service';
 import { isQualityViewer, isQualityEditor, isInfectionControlEditor, canOpenFeedback, isFeedbackViewer } from '../quality/quality-access';
 
 @Component({
@@ -18,7 +19,9 @@ export class SidebarComponent implements OnInit {
   departmentName: string = '';
   type: string[] = [];
   // openSetting: boolean = false;
-  constructor(private appointmentService: AppointmentConfirmService, private router: Router) {}
+  /** Research case studies link — research doctors, committee members, admins. */
+  showCaseStudies = false;
+  constructor(private appointmentService: AppointmentConfirmService, private router: Router, private researchCases: ResearchCaseService) {}
 
   // ── Accordion state ───────────────────────────────────────────────────
   // Only one section is expanded at a time (strict accordion). expandedGroup
@@ -162,6 +165,9 @@ export class SidebarComponent implements OnInit {
       this.blockId = localStorage.getItem('blockId') || '0';
       this.isOpdNurse = localStorage.getItem('isOpdNurse') === 'true';
       this.isIpdNurse = localStorage.getItem('isIpdNurse') === 'true';
+      if (this.role) {
+        this.researchCases.me().subscribe((m) => (this.showCaseStudies = m.isResearchDoctor || m.isCommittee || m.isAdmin));
+      }
 
     console.log("User types:", this.type);
 

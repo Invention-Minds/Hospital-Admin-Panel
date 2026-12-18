@@ -251,6 +251,9 @@ export class LoginComponent implements OnInit {
           else if(response.user.subAdminType === 'Patient Relations'){
             this.router.navigate(['/complaints'])
           }
+          else if(response.user.subAdminType === 'Research Committee'){
+            this.router.navigate(['/case-studies'])
+          }
           else if(response.user.subAdminType === 'Nursing Superintendent'){
             // Hospital-wide oversight dashboard (dispatcher renders the
             // nursing-superintendent view for this subAdminType).

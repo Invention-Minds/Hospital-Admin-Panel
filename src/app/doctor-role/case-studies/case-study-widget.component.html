@@ -1,0 +1,73 @@
+<section class="cs-card cs-widget" *ngIf="enabled">
+  <header class="cs-card-head">
+    <div>
+      <h3><i class="pi pi-book"></i> Case studies</h3>
+      <p class="cs-muted">Built automatically from all doctors' OPD visits, follow-ups and admissions.</p>
+    </div>
+    <div class="cs-head-actions">
+      <button class="cs-btn cs-btn-ghost" (click)="refresh()" [disabled]="loading" title="Check for new visits now">
+        <i class="pi pi-refresh" [class.pi-spin]="loading"></i>
+      </button>
+      <a class="cs-btn" routerLink="/case-studies" [queryParams]="{ status: 'ALL' }">Open all</a>
+    </div>
+  </header>
+
+  <div class="cs-error" *ngIf="error">{{ error }}</div>
+
+  <ng-container *ngIf="data as d">
+    <div class="cs-kpis">
+      <a class="cs-kpi cs-kpi-ready" routerLink="/case-studies" [queryParams]="{ status: 'READY' }">
+        <span class="cs-kpi-num">{{ d.counts.ready }}</span><span>Ready for review</span>
+      </a>
+      <a class="cs-kpi" routerLink="/case-studies" [queryParams]="{ status: 'ONGOING' }">
+        <span class="cs-kpi-num">{{ d.counts.ongoing }}</span><span>Ongoing</span>
+      </a>
+      <a class="cs-kpi cs-kpi-final" routerLink="/case-studies" [queryParams]="{ status: 'FINAL' }">
+        <span class="cs-kpi-num">{{ d.counts.final }}</span><span>Final</span>
+      </a>
+    </div>
+
+    <div class="cs-widget-cols">
+      <div>
+        <h4>Ready for review</h4>
+        <div class="cs-empty" *ngIf="!d.ready.length">Nothing to review yet.</div>
+        <a class="cs-row" *ngFor="let c of d.ready" [routerLink]="['/case-studies', c.id]">
+          <div class="cs-row-main">
+            <div class="cs-row-title">{{ c.title || c.diagnosisText || 'Untitled case' }}</div>
+            <div class="cs-muted">
+              {{ c.doctorName }} · {{ c.ageBand || '?' }} {{ c.gender || '' }} · {{ c.visitCount }} visit{{ c.visitCount === 1 ? '' : 's' }}
+              · {{ closeLabels[c.closeReason || ''] || '' }}
+            </div>
+          </div>
+          <span class="cs-pill" [attr.data-outcome]="c.outcome">{{ outcomeLabels[c.outcome || 'UNKNOWN'] }}</span>
+        </a>
+      </div>
+      <div>
+        <h4>Ongoing</h4>
+        <div class="cs-empty" *ngIf="!d.ongoing.length">No open cases.</div>
+        <a class="cs-row" *ngFor="let c of d.ongoing" [routerLink]="['/case-studies', c.id]">
+          <div class="cs-row-main">
+            <div class="cs-row-title">{{ c.diagnosisText || 'Diagnosis not recorded' }}</div>
+            <div class="cs-muted">
+              {{ c.doctorName }} · {{ c.visitCount }} visit{{ c.visitCount === 1 ? '' : 's' }}
+              <ng-container *ngIf="c.nextDueAt"> · follow-up due {{ c.nextDueAt | date: 'dd MMM' }}</ng-container>
+              <ng-container *ngIf="!c.nextDueAt"> · admitted</ng-container>
+            </div>
+          </div>
+        </a>
+      </div>
+      <div *ngIf="d.byIcd.length">
+        <h4>Final cases by ICD</h4>
+        <a class="cs-row" *ngFor="let i of d.byIcd" routerLink="/case-studies" [queryParams]="{ status: 'FINAL', icd: i.code }">
+          <div class="cs-row-main">
+            <div class="cs-row-title"><b>{{ i.code }}</b> {{ i.description }}</div>
+          </div>
+          <span class="cs-count">{{ i.count }}</span>
+        </a>
+      </div>
+    </div>
+    <p class="cs-muted cs-foot">
+      Patients who don't return are closed {{ d.graceDays }} days after the follow-up date as "Lost to follow-up".
+    </p>
+  </ng-container>
+</section>

@@ -136,6 +136,9 @@
       </app-mini-stat-card>
     </section>
 
+    <!-- ─── Research case studies (research doctors only; renders nothing otherwise) ─── -->
+    <app-case-study-widget></app-case-study-widget>
+
     <!-- ─── EMERGENCY — active ER board (specialty-only) ──────────── -->
     <section class="er-section" *ngIf="s.specialtyGroup === 'EMERGENCY'">
       <div class="er-triage-strip">

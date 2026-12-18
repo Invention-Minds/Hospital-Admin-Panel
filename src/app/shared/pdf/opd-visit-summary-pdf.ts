@@ -22,6 +22,7 @@ import {
   buildPrescriptionBlocks,
   plainNoteSection,
 } from './opd-assessment-pdf';
+import { buildEyeRecordPdf, EyeDropLike, savedWorkupOnPrint } from './eye-record-pdf';
 
 type Row = { label: string; value: string };
 type EyeRow = { label: string; right: string; left: string };
@@ -176,42 +177,19 @@ export function hasDilatedAr(eyeRecord: any): boolean {
   return !!(eyeRecord?.arDilSphR || eyeRecord?.arDilSphL);
 }
 
-/** Ophthalmology work-up as pdfMake blocks; [] when the visit has none. */
-export function eyeRecordPdfBlocks(eyeRecord: any): any[] {
-  const e = eyeRecord;
-  if (!e) return [];
-
-  const table = (title: string, rows: EyeRow[]) => ([
-    { text: title, style: 'section' },
-    {
-      table: {
-        widths: ['*', '*', '*'],
-        body: [
-          ['', 'Right', 'Left'],
-          ...rows.map((r) => [r.label, r.right, r.left]),
-        ],
-      },
-      layout: 'lightHorizontalLines',
-      margin: [0, 0, 0, 10],
-    },
-  ]);
-
-  const provenance = e.recordedBy
-    ? `Recorded by ${e.recordedBy}${e.verifiedBy ? ` · verified by ${e.verifiedBy}` : ' · NOT VERIFIED by the doctor'}`
-    : '';
-
-  return [
-    { text: 'Ophthalmology:', style: 'section', decoration: 'underline' },
-    ...(provenance ? [{ text: provenance, margin: [0, 0, 0, 8], italics: true }] : []),
-    ...table('Visual Acuity', eyeVaTable(e)),
-    ...table('Auto Refraction — Before Dilation', eyeTable(e, 'ar')),
-    ...(hasDilatedAr(e) ? table('Auto Refraction — After Dilation', eyeTable(e, 'arDil')) : []),
-    ...table('Subjective Refraction', eyeTable(e, 'sr')),
-    { text: 'IOP / NCT', style: 'section' },
-    { text: `Right: ${eyeVal(e, 'iopR')} · Left: ${eyeVal(e, 'iopL')}`, margin: [0, 0, 0, 10] },
-    ...(e.diagnosis ? [{ text: 'Eye Diagnosis', style: 'section' }, { text: e.diagnosis, margin: [0, 0, 0, 10] }] : []),
-    ...(e.advice ? [{ text: 'Eye Advice', style: 'section' }, { text: e.advice, margin: [0, 0, 0, 10] }] : []),
-  ];
+/**
+ * The visit's ophthalmology record as pdfMake blocks; [] when it has none.
+ * Same builder as the eye form's own print (shared/pdf/eye-record-pdf), fed
+ * from the SAVED row: spectacle card, EOM, diagrams, diagnosis, drops.
+ */
+export function eyeRecordPdfBlocks(eyeRecord: any, drops: EyeDropLike[] = []): any[] {
+  if (!eyeRecord) return [];
+  return buildEyeRecordPdf({
+    data: eyeRecord,
+    withHeader: false,
+    workupOnPrint: savedWorkupOnPrint(eyeRecord),
+    drops,
+  });
 }
 
 // ─── Other visit sections ─────────────────────────────────────────────────
@@ -298,6 +276,8 @@ export interface SavedVisitSummaryInput {
   assessment: any;
   /** The visit's OphthalmologyPrescription row, if any. */
   eyeRecord?: any | null;
+  /** Drops instilled in the OPD on this visit (eye department). */
+  eyeDrops?: EyeDropLike[];
   /** Prescription rows for this visit (each carrying `tablets`). */
   prescriptions?: any[];
   /** InvestigationOrder rows for this visit. */
@@ -346,7 +326,7 @@ export function buildSavedVisitSummaryContent(input: SavedVisitSummaryInput): an
       doctorSign: a.doctorSealSign || input.doctorProfile?.signature || undefined,
     },
     templatedBlocks: templatedPdfBlocks(a),
-    eyeBlocks: eyeRecordPdfBlocks(input.eyeRecord ?? null),
+    eyeBlocks: eyeRecordPdfBlocks(input.eyeRecord ?? null, input.eyeDrops ?? []),
     investigationBlocks: investigationPdfBlocks(input.investigationOrders ?? []),
     prescriptionBlocks: prescriptionPdfBlocks(input.prescriptions ?? []),
     noteSection: plainNoteSection,

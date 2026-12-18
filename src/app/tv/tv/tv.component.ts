@@ -422,7 +422,8 @@ export class TvComponent implements OnInit, OnDestroy {
         return;
       }
       doctor.patients = doctor.patients || [];
-      this.appointmentService.getAppointmentsByDoctor(doctor.doctorId).subscribe(
+      const channelId = this.route.snapshot.paramMap.get('channelId')!;
+      this.channelService.getChannelQueue(channelId, doctor.doctorId).subscribe(
         (appointments) => {
           if (!appointments || !Array.isArray(appointments)) {
             console.warn(`No valid appointments found for doctor ${doctor.id}`);

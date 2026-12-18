@@ -1,0 +1,142 @@
+<div class="cs-page">
+  <div class="cs-page-head">
+    <div>
+      <h1>Case studies</h1>
+      <p class="cs-muted">De-identified case studies for research, built automatically from every doctor's OPD visits, follow-ups and admissions.</p>
+    </div>
+    <div class="cs-head-actions">
+      <a class="cs-btn cs-btn-ghost" *ngIf="me?.isAdmin" routerLink="/case-studies/access"><i class="pi pi-users"></i> Research access</a>
+      <button class="cs-btn cs-btn-ghost" *ngIf="me?.isResearchDoctor" (click)="openVisitPicker()"><i class="pi pi-plus"></i> Start from a visit</button>
+      <button class="cs-btn" *ngIf="me?.isResearchDoctor || me?.isCommittee" (click)="exportExcel()" [disabled]="exporting || !total">
+        <i class="pi pi-file-excel"></i> {{ exporting ? 'Exporting…' : 'Export Excel' }}
+      </button>
+    </div>
+  </div>
+
+  <div class="cs-info" *ngIf="me && !me.isResearchDoctor && !me.isCommittee">
+    Case studies are enabled only for research doctors and the research committee.
+    <ng-container *ngIf="me.isAdmin"> Use <a routerLink="/case-studies/access">Research access</a> to choose them.</ng-container>
+  </div>
+
+  <div class="cs-card" *ngIf="me?.isResearchDoctor || me?.isCommittee">
+    <div class="cs-tabs">
+      <ng-container *ngIf="me?.isResearchDoctor">
+        <button class="cs-tab" [class.active]="tab === 'READY'" (click)="setTab('READY')">Ready for review</button>
+        <button class="cs-tab" [class.active]="tab === 'ONGOING'" (click)="setTab('ONGOING')">Ongoing</button>
+        <button class="cs-tab" [class.active]="tab === 'FINAL'" (click)="setTab('FINAL')">Final</button>
+        <button class="cs-tab" [class.active]="tab === 'DISMISSED'" (click)="setTab('DISMISSED')">Dismissed</button>
+        <button class="cs-tab" [class.active]="tab === 'ALL'" (click)="setTab('ALL')">All</button>
+      </ng-container>
+      <button class="cs-tab" *ngIf="me?.isCommittee" [class.active]="tab === 'COMMITTEE'" (click)="setTab('COMMITTEE')">
+        Research committee — all final cases
+      </button>
+    </div>
+
+    <div class="cs-filters">
+      <div style="flex: 1 1 220px">
+        <label>Search</label>
+        <input class="cs-input" [(ngModel)]="q" (keyup.enter)="search()" placeholder="Title, diagnosis or ICD" />
+      </div>
+      <div style="width: 170px">
+        <label>Department</label>
+        <input class="cs-input" [(ngModel)]="department" (keyup.enter)="search()" placeholder="Any" />
+      </div>
+      <div style="width: 120px">
+        <label>ICD code</label>
+        <input class="cs-input" [(ngModel)]="icd" (keyup.enter)="search()" placeholder="e.g. J18" />
+      </div>
+      <div style="width: 170px">
+        <label>Outcome</label>
+        <select class="cs-input" [(ngModel)]="outcome" (ngModelChange)="search()">
+          <option value="">Any</option>
+          <option *ngFor="let k of outcomeKeys" [value]="k">{{ outcomeLabels[k] }}</option>
+        </select>
+      </div>
+      <div style="width: 150px"><label>Started from</label><input type="date" class="cs-input" [(ngModel)]="from" /></div>
+      <div style="width: 150px"><label>Started to</label><input type="date" class="cs-input" [(ngModel)]="to" /></div>
+      <button class="cs-btn" (click)="search()">Apply</button>
+      <button class="cs-btn cs-btn-ghost" (click)="clear()">Clear</button>
+    </div>
+
+    <div class="cs-error" *ngIf="error">{{ error }}</div>
+
+    <div class="cs-table-wrap">
+      <table class="cs-table">
+        <thead>
+          <tr>
+            <th>Case</th>
+            <th>Treating doctor</th>
+            <th>Patient</th>
+            <th>ICD</th>
+            <th>Visits</th>
+            <th>Started</th>
+            <th>{{ tab === 'ONGOING' ? 'Follow-up due' : 'Closed' }}</th>
+            <th>Outcome</th>
+            <th *ngIf="tab === 'ALL'">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="loading"><td colspan="10" class="cs-empty">Loading…</td></tr>
+          <tr *ngIf="!loading && !rows.length"><td colspan="10" class="cs-empty">No case studies here yet.</td></tr>
+          <tr *ngFor="let r of rows" class="clickable" (click)="open(r)">
+            <td>
+              <div class="cs-row-title" style="white-space: normal">{{ r.title || r.diagnosisText || 'Untitled case' }}</div>
+              <div class="cs-muted" *ngIf="r.title && r.diagnosisText">{{ r.diagnosisText }}</div>
+              <div class="cs-muted" *ngIf="r.aiStatus === 'NONE' && r.status === 'READY'">AI draft pending</div>
+            </td>
+            <td>{{ r.doctorName }}<div class="cs-muted">{{ r.department }}</div></td>
+            <td>{{ r.ageBand || '—' }} {{ r.gender || '' }}</td>
+            <td>{{ icdText(r) || '—' }}</td>
+            <td>{{ r.visitCount }}</td>
+            <td>{{ r.startedAt | date: 'dd MMM yy' }}</td>
+            <td>
+              <ng-container *ngIf="r.status === 'ONGOING'">{{ r.nextDueAt ? (r.nextDueAt | date: 'dd MMM yy') : 'Admitted' }}</ng-container>
+              <ng-container *ngIf="r.status !== 'ONGOING'">
+                {{ r.closedAt | date: 'dd MMM yy' }}
+                <div class="cs-muted">{{ closeLabels[r.closeReason || ''] }}</div>
+              </ng-container>
+            </td>
+            <td><span class="cs-pill" [attr.data-outcome]="r.outcome">{{ outcomeLabels[r.outcome || 'UNKNOWN'] }}</span></td>
+            <td *ngIf="tab === 'ALL'"><span class="cs-pill" [attr.data-status]="r.status">{{ statusLabels[r.status] }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="cs-pager" *ngIf="total > pageSize">
+      <button class="cs-btn cs-btn-ghost" (click)="go(page - 1)" [disabled]="page <= 1">‹</button>
+      Page {{ page }} of {{ pages }} · {{ total }} cases
+      <button class="cs-btn cs-btn-ghost" (click)="go(page + 1)" [disabled]="page >= pages">›</button>
+    </div>
+  </div>
+</div>
+
+<div class="cs-modal-backdrop" *ngIf="showVisitPicker" (click)="showVisitPicker = false">
+  <div class="cs-modal" (click)="$event.stopPropagation()">
+    <div class="cs-card-head">
+      <div>
+        <h3>Start a case study from a visit</h3>
+        <p class="cs-muted">Any doctor's OPD visit from the last 90 days that is not already in a case study.</p>
+      </div>
+      <button class="cs-btn cs-btn-ghost" (click)="showVisitPicker = false">Close</button>
+    </div>
+    <div class="cs-filters">
+      <div style="flex: 1"><input class="cs-input" [(ngModel)]="visitQ" (keyup.enter)="loadVisits()" placeholder="Patient name, PRN, diagnosis or doctor" /></div>
+      <button class="cs-btn" (click)="loadVisits()">Search</button>
+    </div>
+    <div class="cs-empty" *ngIf="visitsLoading">Loading…</div>
+    <div class="cs-empty" *ngIf="!visitsLoading && !visits.length">{{ visitQ.trim().length < 2 ? 'Type at least 2 letters to search.' : 'No visits found.' }}</div>
+    <table class="cs-table" *ngIf="!visitsLoading && visits.length">
+      <thead><tr><th>Date</th><th>Patient</th><th>Doctor</th><th>Diagnosis</th><th></th></tr></thead>
+      <tbody>
+        <tr *ngFor="let v of visits">
+          <td>{{ v.date | date: 'dd MMM yy' }}</td>
+          <td>{{ v.name }}<div class="cs-muted">{{ v.uhId }} · {{ v.age }} {{ v.gender }}</div></td>
+          <td>{{ v.doctor || '—' }}<div class="cs-muted">{{ v.department }}</div></td>
+          <td>{{ v.diagnosis || '—' }}</td>
+          <td><button class="cs-btn" (click)="startFromVisit(v.id)">Start</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

@@ -1,0 +1,113 @@
+<div class="cs-page">
+  <div class="cs-page-head cs-noprint">
+    <div>
+      <a routerLink="/case-studies" class="cs-muted"><i class="pi pi-arrow-left"></i> Case studies</a>
+      <h1>{{ c?.title || c?.diagnosisText || 'Case study' }}</h1>
+      <p class="cs-muted" *ngIf="c">
+        <span class="cs-pill" [attr.data-status]="c.status">{{ statusLabels[c.status] }}</span>
+        <ng-container *ngIf="c.closeReason"> · {{ closeLabels[c.closeReason] }}</ng-container>
+        <ng-container *ngIf="c.aiDraftedAt"> · AI draft {{ c.aiDraftedAt | date: 'dd MMM, HH:mm' }}</ng-container>
+      </p>
+    </div>
+    <div class="cs-head-actions" *ngIf="c">
+      <ng-container *ngIf="c.canEdit">
+        <button class="cs-btn cs-btn-ghost" *ngIf="editable" (click)="generate(false)" [disabled]="!!busy">
+          <i class="pi pi-bolt"></i>
+          {{ busy === 'generate' ? 'Drafting…' : (c.status === 'ONGOING' ? 'Generate now' : (hasWriteUp ? 'Fill empty sections with AI' : 'Generate AI draft')) }}
+        </button>
+        <button class="cs-btn cs-btn-ghost" *ngIf="editable && hasWriteUp && c.status !== 'ONGOING'" (click)="generate(true)" [disabled]="!!busy">Redraft all</button>
+        <button class="cs-btn cs-btn-ghost" *ngIf="editable" (click)="save()" [disabled]="!!busy || !dirty">{{ busy === 'save' ? 'Saving…' : 'Save' }}</button>
+        <button class="cs-btn cs-btn-success" *ngIf="c.status === 'READY'" (click)="finalize()" [disabled]="!!busy">Mark final</button>
+        <button class="cs-btn cs-btn-ghost" *ngIf="c.status === 'FINAL' || c.status === 'DISMISSED'" (click)="reopen()" [disabled]="!!busy">Reopen</button>
+        <button class="cs-btn cs-btn-danger" *ngIf="c.status === 'READY' || c.status === 'ONGOING'" (click)="dismiss()" [disabled]="!!busy">Dismiss</button>
+      </ng-container>
+      <button class="cs-btn cs-btn-ghost" (click)="print()"><i class="pi pi-print"></i> Print / PDF</button>
+    </div>
+  </div>
+
+  <div class="cs-error cs-noprint" *ngIf="error">{{ error }}</div>
+  <div class="cs-info cs-noprint" *ngIf="notice">{{ notice }}</div>
+  <div class="cs-empty" *ngIf="loading">Loading…</div>
+
+  <div class="cs-detail" *ngIf="c && !loading">
+    <div>
+      <section class="cs-card">
+        <div class="cs-meta">
+          <div><span>Patient</span><b>{{ c.ageBand || '—' }} {{ c.gender || '' }}</b></div>
+          <div><span>Department</span><b>{{ c.department || '—' }}</b></div>
+          <div><span>Treating doctor</span><b>{{ c.doctorName || '—' }}</b></div>
+          <div><span>Visits</span><b>{{ c.visitCount }}</b></div>
+          <div *ngIf="c.patientKey" class="cs-noprint"><span>PRN (only you see this)</span><b>{{ c.patientKey }}</b></div>
+          <div *ngIf="c.finalizedBy"><span>Finalised by</span><b>{{ c.finalizedBy }}<ng-container *ngIf="c.finalizedAt">, {{ c.finalizedAt | date: 'dd MMM yy' }}</ng-container></b></div>
+          <div *ngIf="!c.finalizedBy && c.lastEditedBy" class="cs-noprint"><span>Last edited by</span><b>{{ c.lastEditedBy }}</b></div>
+        </div>
+      </section>
+
+      <section class="cs-card">
+        <div class="cs-info cs-noprint" *ngIf="editable && c.status === 'ONGOING'">
+          This patient is still in follow-up. The case moves to "Ready for review" when follow-up ends,
+          or you can press "Generate now" to close it and write it from the visits so far.
+        </div>
+        <div class="cs-info cs-noprint" *ngIf="editable && c.status === 'READY' && c.aiStatus === 'NONE' && !hasWriteUp">
+          No write-up yet. Press "Generate AI draft" to write it from the timeline, or type it in yourself.
+        </div>
+        <div class="cs-error cs-noprint" *ngIf="c.aiStatus === 'FAILED' && c.aiError">Last AI draft failed: {{ c.aiError }}</div>
+
+        <div class="cs-field">
+          <label>Title</label>
+          <input *ngIf="editable" class="cs-input" [(ngModel)]="title" (ngModelChange)="mark()" placeholder="Short case title" />
+          <h3 *ngIf="!editable">{{ title || '—' }}</h3>
+        </div>
+
+        <div class="cs-field">
+          <label>ICD-10 codes</label>
+          <div>
+            <span class="cs-chip" *ngFor="let i of icdCodes">
+              <b>{{ i.code }}</b> {{ i.description }}
+              <button *ngIf="editable" class="cs-noprint" (click)="removeIcd(i.code)" title="Remove">×</button>
+            </span>
+            <span class="cs-muted" *ngIf="!icdCodes.length">None selected</span>
+          </div>
+          <div class="cs-noprint" *ngIf="editable && suggestions.length" style="margin-top: 6px">
+            <span class="cs-muted">Suggested — click to add: </span>
+            <span class="cs-chip cs-chip-suggest" *ngFor="let s of suggestions" (click)="addIcd(s)">
+              + <b>{{ s.code }}</b> {{ s.description }}
+            </span>
+          </div>
+          <div class="cs-picker cs-noprint" *ngIf="editable" style="margin-top: 6px; max-width: 460px">
+            <input class="cs-input" [(ngModel)]="icdQuery" (ngModelChange)="onIcdQuery($event)" placeholder="Search ICD by code or name…" />
+            <div class="cs-picker-list" *ngIf="icdResults.length">
+              <button *ngFor="let r of icdResults" (click)="addIcd(r)"><b>{{ r.code }}</b> {{ r.description }}</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cs-field">
+          <label>Outcome</label>
+          <select *ngIf="editable" class="cs-input" style="max-width: 240px" [(ngModel)]="outcome" (ngModelChange)="mark()">
+            <option *ngFor="let o of c.outcomes" [value]="o">{{ outcomeLabels[o] }}</option>
+          </select>
+          <div *ngIf="!editable"><span class="cs-pill" [attr.data-outcome]="outcome">{{ outcomeLabels[outcome] }}</span></div>
+        </div>
+
+        <div class="cs-field" *ngFor="let k of sectionKeys">
+          <label>{{ sectionLabels[k] || k }}</label>
+          <textarea *ngIf="editable" class="cs-input" rows="3" [(ngModel)]="sections[k]" (ngModelChange)="mark()"></textarea>
+          <p *ngIf="!editable" class="cs-section-text">{{ sections[k] || '—' }}</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="cs-card">
+      <h3><i class="pi pi-history"></i> Timeline</h3>
+      <p class="cs-muted">De-identified record — dates shown as days from the first visit.</p>
+      <div class="cs-empty" *ngIf="!c.timeline.length">No linked visits.</div>
+      <div class="cs-timeline" style="margin-top: 12px">
+        <div class="cs-tl-entry" *ngFor="let e of c.timeline" [attr.data-type]="e.type">
+          <div class="cs-tl-head"><small>Day {{ e.day }}</small>{{ e.title }}</div>
+          <div class="cs-tl-item" *ngFor="let i of e.items"><b>{{ i.label }}:</b> {{ i.value }}</div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>

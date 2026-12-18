@@ -1328,3 +1328,90 @@ input.workup-changed {
   border-bottom: 1px solid #dfe5f5;
   padding-bottom: 4px;
 }
+
+/* ===== Spectacle card (Current Power of Glass / Subjective Refraction) ===== */
+.spec-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  background: #fff;
+}
+.spec-table th,
+.spec-table td {
+  border: 1px solid #d9dff5;
+  padding: 6px;
+  text-align: center;
+  font-size: 14px;
+}
+.spec-table th {
+  background: #f3f6ff;
+  color: #062A78;
+  font-weight: 700;
+  font-size: 13px;
+}
+.spec-table th.spec-eye {
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.spec-table td.spec-row {
+  font-weight: 700;
+  background: #fafafa;
+  width: 56px;
+}
+.spec-table td.spec-calc {
+  background: #f4f6f8;
+  color: #333;
+  font-weight: 600;
+}
+.spec-table td.spec-hint {
+  color: #8a93a6;
+  font-size: 12px;
+  text-align: left;
+}
+.spec-table input {
+  width: 100%;
+  min-width: 56px;
+}
+.spec-note {
+  font-size: 12px;
+  color: #6b7280;
+  margin: 6px 0 0;
+}
+.spec-extra {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 12px 20px;
+  margin-top: 14px;
+  align-items: start;
+}
+.spec-ipd,
+.spec-other {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.spec-other {
+  grid-column: 1 / -1;
+}
+.spec-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px 16px;
+}
+.spec-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.diag-text {
+  width: 100%;
+  resize: vertical;
+}
+/* Drawing on the diagrams: no page scroll while dragging on a tablet. */
+.eye-svg,
+.cornea-svg,
+.fundus-svg {
+  touch-action: none;
+}

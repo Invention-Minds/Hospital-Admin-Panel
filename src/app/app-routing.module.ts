@@ -68,6 +68,9 @@ import { OtBoardComponent } from './ot-workflow/ot-board/ot-board.component';
 import { OtScheduleDetailComponent } from './ot-workflow/ot-schedule-detail/ot-schedule-detail.component';
 import { NoteTemplateManagerComponent } from './note-template-manager/note-template-manager.component';
 import { MyOpdTemplatesComponent } from './doctor-role/my-opd-templates/my-opd-templates.component';
+import { CaseStudiesComponent } from './doctor-role/case-studies/case-studies.component';
+import { CaseStudyDetailComponent } from './doctor-role/case-studies/case-study-detail.component';
+import { ResearchAccessComponent } from './doctor-role/case-studies/research-access.component';
 import { OptometryQueueComponent } from './optometry/optometry-queue/optometry-queue.component';
 import { MlcCasesComponent } from './mlc/mlc-cases.component';
 import { MlcRegisterComponent } from './mlc/mlc-register/mlc-register.component';
@@ -344,6 +347,10 @@ const routes: Routes = [
   { path: 'note-templates', component: NoteTemplateManagerComponent, canActivate:[authGuard] },
   // Phase 9.21 — doctor self-service manager for their own OPD templates.
   { path: 'my-opd-templates', component: MyOpdTemplatesComponent, canActivate:[authGuard] },
+  // Research case studies — access is enforced by the API (research doctor / committee / admin).
+  { path: 'case-studies', component: CaseStudiesComponent, canActivate:[authGuard] },
+  { path: 'case-studies/access', component: ResearchAccessComponent, canActivate:[authGuard] },
+  { path: 'case-studies/:id', component: CaseStudyDetailComponent, canActivate:[authGuard] },
   // Optometrist board — today's eye appointments + refraction work-up capture.
   { path: 'optometry/queue', component: OptometryQueueComponent, canActivate:[authGuard] },
   // Phase 3 — bedside attender-acceptance flow (final step of WF-2 handshake).

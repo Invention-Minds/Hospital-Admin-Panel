@@ -150,124 +150,11 @@
 
 
 
-    <!-- ======================= CURRENT POWER OF GLASS ======================= -->
+    <!-- ======================= CURRENT POWER OF GLASS =======================
+         Same layout as the hospital spectacle card (see #spectacleCard). -->
     <div *ngIf="tab==='cgp'" class="tab-box">
         <h4>Current Power of Glass</h4>
-        <!-- DV ROW -->
-        <h4>Distance Vision (DV)</h4>
-
-
-        <!-- Measurement per row, eye per column - matches the VA / Examination tables. -->
-        <table class="power-table">
-            <tr>
-                <th></th>
-                <th>Right</th>
-                <th>Left</th>
-            </tr>
-
-            <tr *ngFor="let row of cpgDvRows">
-                <td>{{ row.label }}</td>
-
-                <td>
-                    <div class="dropdown-container">
-                        <input [(ngModel)]="pres[row.right]" (focus)="openDropdown(row.right)"
-                            [class.workup-changed]="isChangedFromWorkup(row.right)"
-                            [disabled]="isWorkupLocked"
-                            (input)="row.va ? filterVA(row.right) : filterPower(row.right)">
-                        <small class="workup-was" *ngIf="isChangedFromWorkup(row.right)">
-                            was {{ workupValue(row.right) }} (optometrist)
-                        </small>
-                        <div class="dropdown" *ngIf="activeDropdown === row.right && filtered[row.right]?.length">
-                            <div class="dd-item" *ngFor="let v of filtered[row.right]"
-                                (click)="row.va ? selectVA(row.right, v) : selectPower(row.right, v); $event.stopPropagation()">
-                                {{ v }}
-                            </div>
-                        </div>
-                    </div>
-                </td>
-
-                <td>
-                    <div class="dropdown-container">
-                        <input [(ngModel)]="pres[row.left]" (focus)="openDropdown(row.left)"
-                            [class.workup-changed]="isChangedFromWorkup(row.left)"
-                            [disabled]="isWorkupLocked"
-                            (input)="row.va ? filterVA(row.left) : filterPower(row.left)">
-                        <small class="workup-was" *ngIf="isChangedFromWorkup(row.left)">
-                            was {{ workupValue(row.left) }} (optometrist)
-                        </small>
-                        <div class="dropdown" *ngIf="activeDropdown === row.left && filtered[row.left]?.length">
-                            <div class="dd-item" *ngFor="let v of filtered[row.left]"
-                                (click)="row.va ? selectVA(row.left, v) : selectPower(row.left, v); $event.stopPropagation()">
-                                {{ v }}
-                            </div>
-                        </div>
-                    </div>
-                </td>
-            </tr>
-        </table>
-        <!-- DV ROW -->
-        <h4>ADD</h4>
-
-        <!-- Measurement per row, eye per column - matches the VA / Examination tables. -->
-        <table class="power-table">
-            <tr>
-                <th></th>
-                <th>Right</th>
-                <th>Left</th>
-            </tr>
-
-            <tr *ngFor="let row of cpgAddRows">
-                <td>{{ row.label }}</td>
-
-                <td>
-                    <div class="dropdown-container">
-                        <input [(ngModel)]="pres[row.right]" (focus)="openDropdown(row.right)"
-                            [class.workup-changed]="isChangedFromWorkup(row.right)"
-                            [disabled]="isWorkupLocked"
-                            (input)="row.va ? filterVA(row.right) : filterPower(row.right)">
-                        <small class="workup-was" *ngIf="isChangedFromWorkup(row.right)">
-                            was {{ workupValue(row.right) }} (optometrist)
-                        </small>
-                        <div class="dropdown" *ngIf="activeDropdown === row.right && filtered[row.right]?.length">
-                            <div class="dd-item" *ngFor="let v of filtered[row.right]"
-                                (click)="row.va ? selectVA(row.right, v) : selectPower(row.right, v); $event.stopPropagation()">
-                                {{ v }}
-                            </div>
-                        </div>
-                    </div>
-                </td>
-
-                <td>
-                    <div class="dropdown-container">
-                        <input [(ngModel)]="pres[row.left]" (focus)="openDropdown(row.left)"
-                            [class.workup-changed]="isChangedFromWorkup(row.left)"
-                            [disabled]="isWorkupLocked"
-                            (input)="row.va ? filterVA(row.left) : filterPower(row.left)">
-                        <small class="workup-was" *ngIf="isChangedFromWorkup(row.left)">
-                            was {{ workupValue(row.left) }} (optometrist)
-                        </small>
-                        <div class="dropdown" *ngIf="activeDropdown === row.left && filtered[row.left]?.length">
-                            <div class="dd-item" *ngFor="let v of filtered[row.left]"
-                                (click)="row.va ? selectVA(row.left, v) : selectPower(row.left, v); $event.stopPropagation()">
-                                {{ v }}
-                            </div>
-                        </div>
-                    </div>
-                </td>
-            </tr>
-        </table>
-
-
-        <!-- ADD / IPD / TYPE -->
-        <div class="three-col">
-
-            <div>
-                <label>IPD</label>
-                <input [(ngModel)]="pres.curIPD">
-            </div>
-
-        </div>
-
+        <ng-container *ngTemplateOutlet="spectacleCard; context: { $implicit: 'cur', ipdKey: 'curIPD', typeKey: 'curType', validity: false }"></ng-container>
     </div>
 
 
@@ -400,125 +287,11 @@
 
 
 
-    <!-- ======================= SUBJECTIVE REFRACTION ======================= -->
+    <!-- ======================= SUBJECTIVE REFRACTION =======================
+         Same layout as the hospital spectacle card (see #spectacleCard). -->
     <div *ngIf="tab==='sr'" class="tab-box">
         <h4>Subjective Refraction</h4>
-
-        <!-- Measurement per row, eye per column - matches the VA / Examination tables. -->
-        <table class="power-table">
-            <tr>
-                <th></th>
-                <th>Right</th>
-                <th>Left</th>
-            </tr>
-
-            <tr *ngFor="let row of srDvRows">
-                <td>{{ row.label }}</td>
-
-                <td>
-                    <div class="dropdown-container">
-                        <input [(ngModel)]="pres[row.right]" (focus)="openDropdown(row.right)"
-                            [class.workup-changed]="isChangedFromWorkup(row.right)"
-                            [disabled]="isWorkupLocked"
-                            (input)="row.va ? filterVA(row.right) : filterPower(row.right)">
-                        <small class="workup-was" *ngIf="isChangedFromWorkup(row.right)">
-                            was {{ workupValue(row.right) }} (optometrist)
-                        </small>
-                        <div class="dropdown" *ngIf="activeDropdown === row.right && filtered[row.right]?.length">
-                            <div class="dd-item" *ngFor="let v of filtered[row.right]"
-                                (click)="row.va ? selectVA(row.right, v) : selectPower(row.right, v); $event.stopPropagation()">
-                                {{ v }}
-                            </div>
-                        </div>
-                    </div>
-                </td>
-
-                <td>
-                    <div class="dropdown-container">
-                        <input [(ngModel)]="pres[row.left]" (focus)="openDropdown(row.left)"
-                            [class.workup-changed]="isChangedFromWorkup(row.left)"
-                            [disabled]="isWorkupLocked"
-                            (input)="row.va ? filterVA(row.left) : filterPower(row.left)">
-                        <small class="workup-was" *ngIf="isChangedFromWorkup(row.left)">
-                            was {{ workupValue(row.left) }} (optometrist)
-                        </small>
-                        <div class="dropdown" *ngIf="activeDropdown === row.left && filtered[row.left]?.length">
-                            <div class="dd-item" *ngFor="let v of filtered[row.left]"
-                                (click)="row.va ? selectVA(row.left, v) : selectPower(row.left, v); $event.stopPropagation()">
-                                {{ v }}
-                            </div>
-                        </div>
-                    </div>
-                </td>
-            </tr>
-        </table>
-
-        <!-- DV ROW -->
-        <h4>ADD</h4>
-
-        <!-- Measurement per row, eye per column - matches the VA / Examination tables. -->
-        <table class="power-table">
-            <tr>
-                <th></th>
-                <th>Right</th>
-                <th>Left</th>
-            </tr>
-
-            <tr *ngFor="let row of srAddRows">
-                <td>{{ row.label }}</td>
-
-                <td>
-                    <div class="dropdown-container">
-                        <input [(ngModel)]="pres[row.right]" (focus)="openDropdown(row.right)"
-                            [class.workup-changed]="isChangedFromWorkup(row.right)"
-                            [disabled]="isWorkupLocked"
-                            (input)="row.va ? filterVA(row.right) : filterPower(row.right)">
-                        <small class="workup-was" *ngIf="isChangedFromWorkup(row.right)">
-                            was {{ workupValue(row.right) }} (optometrist)
-                        </small>
-                        <div class="dropdown" *ngIf="activeDropdown === row.right && filtered[row.right]?.length">
-                            <div class="dd-item" *ngFor="let v of filtered[row.right]"
-                                (click)="row.va ? selectVA(row.right, v) : selectPower(row.right, v); $event.stopPropagation()">
-                                {{ v }}
-                            </div>
-                        </div>
-                    </div>
-                </td>
-
-                <td>
-                    <div class="dropdown-container">
-                        <input [(ngModel)]="pres[row.left]" (focus)="openDropdown(row.left)"
-                            [class.workup-changed]="isChangedFromWorkup(row.left)"
-                            [disabled]="isWorkupLocked"
-                            (input)="row.va ? filterVA(row.left) : filterPower(row.left)">
-                        <small class="workup-was" *ngIf="isChangedFromWorkup(row.left)">
-                            was {{ workupValue(row.left) }} (optometrist)
-                        </small>
-                        <div class="dropdown" *ngIf="activeDropdown === row.left && filtered[row.left]?.length">
-                            <div class="dd-item" *ngFor="let v of filtered[row.left]"
-                                (click)="row.va ? selectVA(row.left, v) : selectPower(row.left, v); $event.stopPropagation()">
-                                {{ v }}
-                            </div>
-                        </div>
-                    </div>
-                </td>
-            </tr>
-        </table>
-
-        <div class="three-col">
-
-
-            <div>
-                <label>IPD</label>
-                <input [(ngModel)]="pres.srIPD">
-            </div>
-
-            <div>
-                <label>Type</label>
-                <input [(ngModel)]="pres.srType">
-            </div>
-        </div>
-
+        <ng-container *ngTemplateOutlet="spectacleCard; context: { $implicit: 'sr', ipdKey: 'srIPD', typeKey: 'srType', validity: true }"></ng-container>
     </div>
 
 
@@ -772,7 +545,7 @@
                         <div class="eye-box" *ngFor="let eye of eyes">
                             <h4>{{eye}}</h4>
 
-                            <svg viewBox="0 0 200 120" class="eye-svg" (click)="placeMark($event, eye)">
+                            <svg viewBox="0 0 200 120" class="eye-svg" (pointerdown)="startDrawMark($event, eye)" (pointermove)="moveDrawMark($event)" (pointerup)="endDrawMark()" (pointercancel)="endDrawMark()">
                                 <ellipse cx="100" cy="60" rx="90" ry="40" stroke="#555" fill="none" />
                                 <circle cx="100" cy="60" r="25" stroke="#555" fill="none" />
 
@@ -788,7 +561,7 @@
                         <div class="eye-box" *ngFor="let eye of eyes">
                             <h4>{{ eye }}</h4>
 
-                            <svg viewBox="0 0 273 273" class="cornea-svg" (click)="placeMark($event, eye)">
+                            <svg viewBox="0 0 273 273" class="cornea-svg" (pointerdown)="startDrawMark($event, eye)" (pointermove)="moveDrawMark($event)" (pointerup)="endDrawMark()" (pointercancel)="endDrawMark()">
 
                                 <!-- ========= OD ========= -->
                                 <ng-container *ngIf="eye === 'OD'">
@@ -838,7 +611,7 @@
                         <div class="eye-box" *ngFor="let eye of eyes">
                             <h4>{{ eye }}</h4>
 
-                            <svg viewBox="0 0 273 273" class="fundus-svg" (click)="placeMark($event, eye)">
+                            <svg viewBox="0 0 273 273" class="fundus-svg" (pointerdown)="startDrawMark($event, eye)" (pointermove)="moveDrawMark($event)" (pointerup)="endDrawMark()" (pointercancel)="endDrawMark()">
 
                                 <!-- ========= OD ========= -->
                                 <ng-container *ngIf="eye === 'OD'">
@@ -1117,6 +890,12 @@
             {{d.code}} – {{d.label}}
             <span (click)="removeDiagnosis(d)">✖</span>
         </div>
+
+        <!-- Free text, one diagnosis per line — Enter starts the next line.
+             Prints line by line under the ICD-10 codes above. -->
+        <h4>Diagnosis (free text)</h4>
+        <textarea class="diag-text" rows="5" [(ngModel)]="pres.diagnosis"
+            placeholder="One diagnosis per line — press Enter for the next"></textarea>
     </div>
 
     <div *ngIf="tab==='plan'" class="tab-box">
@@ -1132,6 +911,98 @@
 
 
 </div>
+
+<!-- ======================= SPECTACLE CARD =======================
+     Shared by Current Power of Glass and Subjective Refraction. Laid out like
+     the hospital's paper card: Right | Left side by side, D.V / N.V rows.
+     The doctor enters ADD; N.V sphere = D.V sphere + ADD, CYL/AXIS as D.V. -->
+<ng-template #spectacleCard let-prefix let-ipdKey="ipdKey" let-typeKey="typeKey" let-validity="validity">
+    <table class="spec-table">
+        <tr>
+            <th rowspan="2"></th>
+            <th colspan="4" class="spec-eye">Right eye</th>
+            <th colspan="4" class="spec-eye">Left eye</th>
+        </tr>
+        <tr>
+            <ng-container *ngFor="let side of cardSides">
+                <th *ngFor="let c of cardColumns">{{ c.label }}</th>
+            </ng-container>
+        </tr>
+
+        <tr>
+            <td class="spec-row">D.V</td>
+            <ng-container *ngFor="let side of cardSides">
+                <td *ngFor="let c of cardColumns">
+                    <ng-container *ngTemplateOutlet="powerInput; context: { $implicit: prefix + c.key + side, va: c.va }"></ng-container>
+                </td>
+            </ng-container>
+        </tr>
+
+        <tr>
+            <td class="spec-row">ADD</td>
+            <ng-container *ngFor="let side of cardSides">
+                <td>
+                    <ng-container *ngTemplateOutlet="powerInput; context: { $implicit: prefix + 'AddSph' + side, va: false }"></ng-container>
+                </td>
+                <td colspan="3" class="spec-hint">Near addition</td>
+            </ng-container>
+        </tr>
+
+        <tr>
+            <td class="spec-row">N.V</td>
+            <ng-container *ngFor="let side of cardSides">
+                <td class="spec-calc">{{ nearPowerFor(prefix, side)?.sph || '—' }}</td>
+                <td class="spec-calc">{{ nearPowerFor(prefix, side)?.cyl || '—' }}</td>
+                <td class="spec-calc">{{ nearPowerFor(prefix, side)?.axis || '—' }}</td>
+                <td>
+                    <ng-container *ngTemplateOutlet="powerInput; context: { $implicit: prefix + 'AddVA' + side, va: true }"></ng-container>
+                </td>
+            </ng-container>
+        </tr>
+    </table>
+    <p class="spec-note">N.V is worked out from D.V + ADD. Enter near vision (N6, N8…) in the N.V row's VA box.</p>
+
+    <div class="spec-extra">
+        <div class="spec-ipd">
+            <label>IPD</label>
+            <input [(ngModel)]="pres[ipdKey]" [disabled]="isWorkupLocked">
+        </div>
+
+        <div class="spec-options">
+            <label *ngFor="let opt of GLASS_OPTIONS" class="spec-option">
+                <input type="checkbox" [checked]="isGlassOption(typeKey, opt)" [disabled]="isWorkupLocked"
+                    (change)="toggleGlassOption(typeKey, opt, $any($event.target).checked)">
+                {{ opt }}
+            </label>
+        </div>
+
+        <div class="spec-other">
+            <label>Other</label>
+            <input [ngModel]="glassOther(typeKey)" (ngModelChange)="setGlassOther(typeKey, $event)"
+                [disabled]="isWorkupLocked" placeholder="Any other instruction for the optician">
+        </div>
+    </div>
+    <p class="spec-note" *ngIf="validity">Printed as: "This prescription is valid for three months."</p>
+</ng-template>
+
+<!-- One power / VA input with its dropdown — same behaviour as the other power tables. -->
+<ng-template #powerInput let-key let-va="va">
+    <div class="dropdown-container">
+        <input [(ngModel)]="pres[key]" (focus)="openDropdown(key)"
+            [class.workup-changed]="isChangedFromWorkup(key)"
+            [disabled]="isWorkupLocked"
+            (input)="va ? filterVA(key) : filterPower(key)">
+        <small class="workup-was" *ngIf="isChangedFromWorkup(key)">
+            was {{ workupValue(key) }} (optometrist)
+        </small>
+        <div class="dropdown" *ngIf="activeDropdown === key && filtered[key]?.length">
+            <div class="dd-item" *ngFor="let v of filtered[key]"
+                (click)="va ? selectVA(key, v) : selectPower(key, v); $event.stopPropagation()">
+                {{ v }}
+            </div>
+        </div>
+    </div>
+</ng-template>
 
 <!-- <div class="print-options">
     <div class="print-header">Print Sections</div>

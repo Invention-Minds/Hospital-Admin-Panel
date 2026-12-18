@@ -247,6 +247,7 @@ import { TreatmentDashboardComponent } from './treatment-dashboard/treatment-das
 // Note templates — admin manager + reusable form renderer
 import { NoteTemplateManagerComponent } from './note-template-manager/note-template-manager.component';
 import { MyOpdTemplatesComponent } from './doctor-role/my-opd-templates/my-opd-templates.component';
+import { CaseStudyWidgetComponent } from './doctor-role/case-studies/case-study-widget.component';
 import { TemplateFormRendererComponent } from './shared/ui/template-form-renderer/template-form-renderer.component';
 // Ophthalmology department OPD prescription (ported from DocMinds Clinic)
 import { OphthamologyTemplateComponent } from './prescriptions/ophthamology-template/ophthamology-template.component';
@@ -533,6 +534,7 @@ import { NursingSuperDashboardComponent } from './dashboards/nursing-super-dashb
     // not here. (Standalone components cannot also be NgModule-declared.)
   ],
   imports: [
+    CaseStudyWidgetComponent,
     BrowserModule,
     AppRoutingModule,
     HttpClientModule,

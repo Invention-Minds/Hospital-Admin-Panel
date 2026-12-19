@@ -48,7 +48,7 @@ export class PrescriptionService {
     return this.http.get<any[]>(`${this.baseUrl}/favorites/${userId}`);
   }
 
-  saveFavoriteTablet(payload: { tabletId: number; userId: string }[]) {
+  saveFavoriteTablet(payload: { tabletId: number; userId: string; frequency?: string | null; duration?: string | null; instructions?: string | null }[]) {
     return this.http.post(`${this.baseUrl}/favorites`, { favorites: payload });
   }
   

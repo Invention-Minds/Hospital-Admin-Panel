@@ -1028,7 +1028,9 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
           .map((t: any) => {
             const matched = this.allTablets.find((tab) => tab.genericName === t.genericName && tab.brandName === t.brandName)
               ?? this.allTablets.find((tab) => tab.brandName === t.brandName);
-            return matched ? { tabletId: matched.id, userId: this.username } : null;
+            return matched
+              ? { tabletId: matched.id, userId: this.username, frequency: t.frequency || null, duration: t.duration || null, instructions: t.instructions || null }
+              : null;
           })
           .filter(Boolean);
         if (favPayload.length) this.prescriptionService.saveFavoriteTablet(favPayload).subscribe();

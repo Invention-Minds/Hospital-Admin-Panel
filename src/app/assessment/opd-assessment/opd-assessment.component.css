@@ -494,3 +494,229 @@
 /* Phase 9.21 — voice → dynamic template hint */
 .voice-hint { color: #5b21b6; font-size: 13px; margin: 4px 0 10px; }
 .voice-busy { color: #6b7280; font-size: 13px; font-style: italic; margin-left: 10px; }
+
+/* ═══════════ Option A layout — side menu + section cards + sticky actions ═══════════ */
+.opd-shell {
+  --o-ink: #1e293b; --o-mute: #64748b; --o-line: #e2e8f0; --o-blue: #2563eb;
+  padding: 4px 8px 0; gap: 14px; font-family: inherit; color: var(--o-ink);
+}
+.opd-strip {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 16px;
+  background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(239,246,255,.95));
+  border: 1px solid #dbeafe; border-radius: 16px; box-shadow: 0 6px 20px rgba(37,99,235,.08);
+}
+.opd-avatar {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: 0 0 auto;
+  background: linear-gradient(135deg, #60a5fa, #2563eb); color: #fff; font-weight: 700; font-size: 17px;
+}
+.opd-strip-name { font-weight: 800; font-size: 17px; }
+.opd-strip-sub { font-size: 12px; color: var(--o-mute); }
+.opd-chip { font-size: 12px; border-radius: 999px; padding: 4px 10px; border: 1px solid var(--o-line); background: #f8fafc; white-space: nowrap; }
+.opd-chip-red { background: #fef2f2; border-color: #fecaca; color: #dc2626; font-weight: 600; }
+.opd-chip-blue { background: #eff6ff; border-color: #bfdbfe; color: var(--o-blue); }
+
+.opd-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; align-items: start; }
+.opd-nav {
+  position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; padding: 10px;
+  background: #fff; border: 1px solid var(--o-line); border-radius: 14px; box-shadow: 0 4px 14px rgba(15,23,42,.05);
+}
+.opd-nav-item {
+  display: flex; align-items: center; gap: 9px; text-align: left; padding: 8px 10px; border: 0; border-radius: 9px;
+  background: none; font-size: 13px; color: #334155; cursor: pointer; font-family: inherit;
+}
+.opd-nav-item i { width: 8px; height: 8px; border-radius: 50%; background: #cbd5e1; flex: 0 0 auto; }
+.opd-nav-item:hover { background: #f8fafc; }
+.opd-nav-item.on { background: #eff6ff; color: #1d4ed8; font-weight: 700; }
+.opd-nav-item.on i { background: var(--o-blue); }
+
+.opd-body { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.opd-sec {
+  background: #fff; border: 1px solid var(--o-line); border-radius: 14px; padding: 16px 18px;
+  box-shadow: 0 4px 14px rgba(15,23,42,.05); scroll-margin-top: 12px;
+}
+.opd-sec .form-row { margin-bottom: 14px; }
+.opd-sec .form-row:last-child { margin-bottom: 0; }
+h3.opd-sec-t {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: #334155; font-family: inherit;
+}
+h3.opd-sec-t::before { content: ""; width: 4px; height: 15px; border-radius: 2px; background: var(--o-blue); }
+.opd-sec > h3.opd-sec-t:not(:first-child) { margin-top: 18px; }
+.opd-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.opd-sec-head h3.opd-sec-t { margin: 0; }
+.opd-template { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--o-mute); font-weight: 600; }
+.opd-template select { width: 280px; padding: 7px 10px; font-size: 14px; }
+
+/* Inputs: softer, rounded */
+.opd-shell .custom-input, .opd-shell .custom-textarea {
+  border: 1px solid var(--o-line); border-radius: 9px; background: #fff; font-family: inherit; font-size: 14px;
+}
+.opd-shell .custom-input:focus, .opd-shell .custom-textarea:focus { border-color: var(--o-blue); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+.opd-shell .custom-input:focus + .custom-label,
+.opd-shell .custom-input:not(:placeholder-shown) + .custom-label { background: #fff; color: var(--o-blue); }
+.opd-shell .textarea-container { margin-bottom: 0; }
+.opd-shell .textarea-container > label { font-size: 12px; font-weight: 600; color: var(--o-mute); margin-bottom: 4px; }
+.opd-check, .opd-radios label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #334155; }
+.opd-radios { gap: 18px; }
+
+/* Vitals as tiles (still editable) */
+.opd-vitals { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.opd-vital {
+  display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--o-line);
+  border-radius: 10px; background: #f8fbff; cursor: text;
+}
+.opd-vital span { font-size: 10px; font-weight: 700; color: var(--o-mute); text-transform: uppercase; letter-spacing: .04em; }
+.opd-vital input { border: 0; background: transparent; outline: none; font-size: 16px; font-weight: 700; color: var(--o-ink); width: 100%; padding: 0; font-family: inherit; }
+.opd-vital:focus-within { border-color: var(--o-blue); box-shadow: 0 0 0 3px rgba(37,99,235,.12); background: #fff; }
+
+/* Voice */
+.opd-voice {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; margin-bottom: 12px; border-radius: 12px; background: linear-gradient(135deg, #eff6ff, #f5f3ff); border: 1px solid #dbeafe;
+}
+.opd-voice.is-recording { background: #fffafa; border: 1px dashed #fca5a5; }
+.opd-voice-text { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--o-mute); max-width: 640px; }
+.opd-voice-text b { font-size: 14px; color: var(--o-ink); }
+.opd-voice .voice-controls { margin: 0; align-items: center; }
+.opd-shell .ai-fill-box { margin: 0 0 12px; }
+.opd-notes-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.opd-span-2 { grid-column: 1 / -1; }
+
+/* Sticky action bar */
+.opd-actionbar {
+  position: sticky; bottom: 0; z-index: 20; margin-top: 4px; justify-content: flex-end; gap: 8px;
+  padding: 10px 14px; background: rgba(255,255,255,.97); border: 1px solid var(--o-line); border-radius: 14px 14px 0 0;
+  box-shadow: 0 -6px 20px rgba(15,23,42,.08);
+}
+.opd-grow { flex: 1; }
+.opd-actionbar > button { height: 38px; width: auto; min-width: 0; padding: 0 16px; font-size: 14px; font-weight: 600; border-radius: 10px; font-family: inherit; }
+.opd-actionbar .save-button { background: linear-gradient(135deg, #2563eb, #1d4ed8); min-width: 110px; }
+.opd-actionbar .opd-print { background: #fff; color: var(--o-ink); border: 1px solid var(--o-line); }
+.opd-actionbar .opd-print .print-spin { border-color: rgba(30,41,59,.25); border-top-color: var(--o-ink); }
+.opd-actionbar .whatsapp-btn { min-width: 0; border-width: 1px; }
+.opd-actionbar .close-btn { border-width: 1px; }
+
+@media (max-width: 1024px) {
+  .opd-layout { grid-template-columns: 1fr; }
+  .opd-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  .opd-notes-grid { grid-template-columns: 1fr; }
+}
+
+/* Doctor pickers aren't .custom-input, so the floating-label rule above never
+   lifts their label — keep it raised so it doesn't sit on the chosen name. */
+.opd-shell .input-container app-doctor-select + .custom-label {
+  top: -3px; left: 10px; font-size: 12px; color: var(--o-blue); background: #fff; padding: 0 4px; z-index: 1;
+}
+
+/* Fit the form to the screen: strip, side menu and action bar stay put; only
+   the sections scroll. --opd-top is the form's distance from the page top,
+   measured in the component (the dashboard header above varies). */
+.opd-shell { height: calc(100dvh - var(--opd-top, 110px)); min-height: 480px; }
+.opd-layout { flex: 1 1 auto; min-height: 0; }
+.opd-nav { position: static; max-height: 100%; overflow-y: auto; }
+.opd-body { height: 100%; overflow-y: auto; padding: 0 4px 12px 0; scroll-behavior: smooth; }
+.opd-actionbar { position: static; border-radius: 14px; margin-bottom: 8px; }
+@media (max-width: 1024px) {
+  .opd-shell { height: auto; }
+  .opd-body { height: auto; overflow: visible; }
+}
+
+/* ── More room for the form: slimmer strip, bar and gaps ── */
+.opd-shell { gap: 10px; }
+.opd-strip { padding: 8px 14px; gap: 12px; border-radius: 14px; }
+.opd-avatar { width: 36px; height: 36px; font-size: 15px; }
+.opd-strip-name { font-size: 15px; }
+.opd-layout { gap: 12px; }
+.opd-nav { padding: 8px; }
+.opd-nav-item { padding: 7px 10px; }
+.opd-body { gap: 12px; }
+.opd-sec { padding: 14px 16px; }
+.opd-actionbar { padding: 6px 10px; margin-bottom: 4px; }
+.opd-actionbar > button { height: 34px; }
+
+/* ── Department template fields (shared renderer) — restyled here only, so the
+   other screens that use it keep their current look. ── */
+.opd-shell ::ng-deep .tf-shell {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; font-family: inherit;
+}
+.opd-shell ::ng-deep .tf-group {
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin: 6px 0 0; padding: 0 0 6px;
+  border-bottom: 1px solid var(--o-line); font-size: 12px; font-weight: 700; letter-spacing: .05em;
+  text-transform: uppercase; color: #475569;
+}
+.opd-shell ::ng-deep .tf-group:first-child { margin-top: 0; }
+.opd-shell ::ng-deep .tf-field { min-width: 0; gap: 4px; }
+/* Long answers take the full width; short ones sit two per row. */
+.opd-shell ::ng-deep .tf-field:has(textarea, table, .tf-multi, .tf-radio, app-hand-written) { grid-column: 1 / -1; }
+.opd-shell ::ng-deep .tf-label { font-size: 12px; font-weight: 600; color: var(--o-mute); }
+.opd-shell ::ng-deep .tf-input,
+.opd-shell ::ng-deep .tf-textarea {
+  border: 1px solid var(--o-line); border-radius: 9px; background: #fff; font-size: 14px; padding: 9px 11px; width: 100%; box-sizing: border-box;
+}
+.opd-shell ::ng-deep .tf-input:focus,
+.opd-shell ::ng-deep .tf-textarea:focus { border-color: var(--o-blue); box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+.opd-shell ::ng-deep .tf-textarea { min-height: 84px; line-height: 1.45; }
+.opd-shell ::ng-deep .tf-multi,
+.opd-shell ::ng-deep .tf-radio { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+.opd-shell ::ng-deep .tf-multi-row,
+.opd-shell ::ng-deep .tf-radio-row {
+  padding: 5px 10px; border: 1px solid var(--o-line); border-radius: 999px; background: #fff; font-size: 13px;
+}
+.opd-shell ::ng-deep .tf-multi-row:has(input:checked),
+.opd-shell ::ng-deep .tf-radio-row:has(input:checked) { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+.opd-shell ::ng-deep .tf-checkbox { font-size: 13.5px; }
+.opd-shell ::ng-deep .tf-table { border-radius: 10px; overflow: hidden; }
+.opd-shell ::ng-deep .tf-table th,
+.opd-shell ::ng-deep .tf-table td { border-color: var(--o-line); padding: 6px 8px; }
+.opd-shell ::ng-deep .tf-table thead th { background: #f8fafc; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--o-mute); }
+.opd-shell ::ng-deep .tf-table-rowhead { background: #f8fafc; }
+.opd-shell ::ng-deep .tf-help { font-size: 11.5px; color: var(--o-mute); }
+@media (max-width: 1024px) { .opd-shell ::ng-deep .tf-shell { grid-template-columns: 1fr; } }
+
+/* ── Denser form (closer to the Option A mockup): smaller inputs and labels,
+   short fields four per row on wide screens. Look only. ── */
+.opd-shell .form-row { gap: 10px; margin-bottom: 10px; }
+.opd-shell .input-container { flex: 1 1 calc(25% - 10px); min-width: 170px; }
+.opd-shell .custom-input { padding: 6px 10px; min-height: 36px; font-size: 13.5px; box-sizing: border-box; }
+.opd-shell select.custom-input { height: 36px; }
+.opd-shell .custom-textarea { padding: 8px 10px; font-size: 13.5px; line-height: 1.45; }
+.opd-shell .custom-label { font-size: 13.5px; }
+.opd-shell .custom-input:focus + .custom-label,
+.opd-shell .custom-input:not(:placeholder-shown) + .custom-label { font-size: 11px; top: -2px; }
+.opd-shell .textarea-container > label { font-size: 11.5px; }
+.opd-sec { padding: 12px 14px; }
+h3.opd-sec-t { font-size: 12px; margin-bottom: 10px; }
+h3.opd-sec-t::before { height: 13px; }
+.opd-sec > h3.opd-sec-t:not(:first-child) { margin-top: 14px; }
+@media (max-width: 1200px) { .opd-shell .input-container { flex-basis: calc(50% - 10px); } }
+@media (max-width: 768px) { .opd-shell .input-container { flex-basis: 100%; min-width: 100%; } }
+
+/* Read-only value with a "Change" link (Consultant) */
+.opd-ro {
+  display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 6px 10px;
+  border: 1px solid var(--o-line); border-radius: 9px; background: #f8fafc; box-sizing: border-box;
+}
+.opd-ro-label {
+  position: absolute; top: -8px; left: 10px; padding: 0 4px; font-size: 11px; color: var(--o-mute);
+  background: linear-gradient(#fff 55%, #f8fafc 55%);
+}
+.opd-ro-value { flex: 1; font-size: 13.5px; font-weight: 600; color: var(--o-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opd-link {
+  border: 0; background: none; padding: 2px 4px; font: inherit; font-size: 12.5px; font-weight: 600;
+  color: var(--o-blue); cursor: pointer; flex-shrink: 0;
+}
+.opd-link:hover { text-decoration: underline; }
+
+/* "Signed by" card (Staff & Doctor) */
+.opd-signer {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border: 1px solid var(--o-line); border-radius: 12px; background: #f8fafc;
+}
+.opd-signer-av {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0;
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8); color: #fff; font-weight: 700; font-size: 14px;
+}
+.opd-signer-who { flex: 1; min-width: 0; }
+.opd-signer-name { font-size: 14px; font-weight: 700; color: var(--o-ink); }
+.opd-signer-name span { font-weight: 500; color: var(--o-mute); }
+.opd-signer-sub { font-size: 12.5px; color: var(--o-mute); margin-top: 2px; }

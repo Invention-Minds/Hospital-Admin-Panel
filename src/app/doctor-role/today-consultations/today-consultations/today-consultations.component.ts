@@ -100,7 +100,7 @@ interface DoctorNote {
 @Component({
   selector: 'app-today-consultations',
   templateUrl: './today-consultations.component.html',
-  styleUrl: './today-consultations.component.css',
+  styleUrls: ['./today-consultations.component.css', './today-consultations.board.css'],
   animations: [
     trigger('sortAnimation', [
       transition(':enter', [
@@ -395,6 +395,78 @@ export class TodayConsultationsComponent {
     });
   }
 
+  // ── Status board (desktop) ────────────────────────────────────────────
+  // Presentation only: the board groups the same sorted list the table used
+  // and every button calls the same handler with the same guards.
+
+  /** Board search: patient name or PRN, typed by the doctor. */
+  boardSearch = '';
+  /** Ticks every 30 s so waiting times refresh. */
+  nowTick = Date.now();
+  private boardClock: any = null;
+
+  private boardList(): any[] {
+    const q = this.boardSearch.trim().toLowerCase();
+    const list = this.sortedAppointments();
+    if (!q) return list;
+    return list.filter((a: any) =>
+      (a.patientName || '').toLowerCase().includes(q) ||
+      String(a.prnNumber ?? '').toLowerCase().includes(q));
+  }
+
+  /** Board column for an appointment — same states as the table's row colours. */
+  boardColumn(a: any): 'waiting' | 'consult' | 'postponed' | 'done' {
+    if (a.endConsultation === true) return 'done';
+    if (a.checkedOut === true) return 'consult';
+    if (a.postPond === true) return 'postponed';
+    return 'waiting';
+  }
+
+  boardItems(col: 'waiting' | 'consult' | 'postponed' | 'done'): any[] {
+    return this.boardList().filter(a => this.boardColumn(a) === col);
+  }
+
+  /** Minutes since check-in, for patients not yet started. */
+  waitingMinutes(a: any): number | null {
+    if (!a.checkedInTime) return null;
+    const t = new Date(a.checkedInTime).getTime();
+    if (isNaN(t)) return null;
+    return Math.max(0, Math.floor((this.nowTick - t) / 60000));
+  }
+
+  /** Minutes from Start to Finish, for completed patients. */
+  consultMinutes(a: any): number | null {
+    if (!a.checkedOutTime || !a.endConsultationTime) return null;
+    const s = new Date(a.checkedOutTime).getTime();
+    const e = new Date(a.endConsultationTime).getTime();
+    if (isNaN(s) || isNaN(e) || e < s) return null;
+    return Math.round((e - s) / 60000);
+  }
+
+  /** Live timer for the in-consultation card (mm:ss). */
+  timerText(seconds: number): string {
+    const s = Math.max(0, Math.floor(seconds || 0));
+    return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  }
+
+  get boardStats() {
+    const all = this.sortedAppointments();
+    const done = all.filter(a => this.boardColumn(a) === 'done');
+    const took = done.map(a => this.consultMinutes(a)).filter((m): m is number => m !== null);
+    const waits = all.filter(a => this.boardColumn(a) === 'waiting')
+      .map(a => this.waitingMinutes(a)).filter((m): m is number => m !== null);
+    return {
+      avgConsult: took.length ? Math.round(took.reduce((x, y) => x + y, 0) / took.length) : null,
+      longestWait: waits.length ? Math.max(...waits) : null,
+      seen: done.length,
+      total: all.length,
+    };
+  }
+
+  initials(name: string): string {
+    return (name || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+  }
+
   closeOpdForm() {
     this.showOpdModal = false;
     this.fetchAppointments(this.doctorId);
@@ -452,6 +524,9 @@ export class TodayConsultationsComponent {
   // Method to handle sorting by a specific column
   ngOnInit() {
     this.checkScreenSize();
+    if (typeof window !== 'undefined') {
+      this.boardClock = setInterval(() => { this.nowTick = Date.now(); }, 30000);
+    }
     this.loadDepartments();
     this.loadDoctors();
     // Leave-request admin recipients from DB (best-effort; needs an auth token).
@@ -554,6 +629,7 @@ export class TodayConsultationsComponent {
     this.leaveRequestSub?.unsubscribe();
     Object.values(this.timerIntervals).forEach((id: any) => clearInterval(id));
     this.timerIntervals = {};
+    if (this.boardClock) clearInterval(this.boardClock);
   }
 
   // toggleCard(index: number) {

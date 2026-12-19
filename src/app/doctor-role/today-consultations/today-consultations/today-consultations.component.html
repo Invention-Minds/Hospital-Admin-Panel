@@ -1,4 +1,189 @@
-<div class="container" *ngIf="!showOpdModal">
+<!-- ═══ Desktop: status board. Same handlers and guards as the old table. ═══ -->
+<div class="tc-board" *ngIf="isDesktopView && !showOpdModal">
+  <div class="tc-top">
+    <div class="tc-top-row">
+      <div class="tc-search">
+        <i class="pi pi-search"></i>
+        <input type="text" [(ngModel)]="boardSearch" placeholder="Search patient name / PRN" aria-label="Search patient name or PRN">
+        <button *ngIf="boardSearch" class="tc-search-clear" (click)="boardSearch = ''" aria-label="Clear search">×</button>
+      </div>
+      <div class="tc-top-actions">
+        <button class="tc-btn tc-btn-ghost" (click)="openSignatureModal()">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24"><path fill="#10bd38" d="M9.75 20.85c1.78-.7 1.39-2.63.49-3.85c-.89-1.25-2.12-2.11-3.36-2.94A9.8 9.8 0 0 1 4.54 12c-.28-.33-.85-.94-.27-1.06c.59-.12 1.61.46 2.13.68c.91.38 1.81.82 2.65 1.34l1.01-1.7C8.5 10.23 6.5 9.32 4.64 9.05c-1.06-.16-2.18.06-2.54 1.21c-.32.99.19 1.99.77 2.77c1.37 1.83 3.5 2.71 5.09 4.29c.34.33.75.72.95 1.18c.21.44.16.47-.31.47c-1.24 0-2.79-.97-3.8-1.61l-1.01 1.7c1.53.94 4.09 2.41 5.96 1.79m11.09-15.6c.22-.22.22-.58 0-.79l-1.3-1.3a.56.56 0 0 0-.78 0l-1.02 1.02l2.08 2.08M11 10.92V13h2.08l6.15-6.15l-2.08-2.08z"/></svg>
+          Signature
+        </button>
+        <button class="tc-btn tc-btn-danger" (click)="openCloseOpdPopup()">
+          <img src="/close-opd.svg" alt=""> Close OPD
+        </button>
+        <button class="tc-btn tc-btn-dark" [disabled]="isEndConsultation" (click)="endConsultation()">
+          <img src="/end.svg" alt=""> End Consultation
+        </button>
+      </div>
+    </div>
+    <div class="tc-top-row">
+      <div class="tc-legend">
+        <span class="tc-legend-label">Priority:</span>
+        <span class="tc-legend-item"><span class="priority-icon-chip chip-critical">⚠️</span>Critical</span>
+        <span class="tc-legend-item"><span class="priority-icon-chip chip-emergency">🚨</span>Emergency</span>
+        <span class="tc-legend-item"><span class="priority-icon-chip chip-vip">⭐</span>VIP</span>
+        <span class="tc-legend-item"><span class="priority-icon-chip chip-staff">👤</span>Staff</span>
+        <span class="tc-legend-item"><span class="priority-icon-chip chip-senior">👴</span>Senior</span>
+        <span class="tc-legend-item"><span class="priority-icon-chip chip-disabled">♿</span>Assist</span>
+      </div>
+      <div class="tc-stats">
+        <div class="tc-stat"><span class="tc-stat-ic">⏱</span><div><b>{{ boardStats.avgConsult !== null ? boardStats.avgConsult + ' min' : '—' }}</b><small>Avg consult</small></div></div>
+        <div class="tc-stat"><span class="tc-stat-ic tc-stat-warn">⏳</span><div><b>{{ boardStats.longestWait !== null ? boardStats.longestWait + ' min' : '—' }}</b><small>Longest wait</small></div></div>
+        <div class="tc-stat"><span class="tc-stat-ic tc-stat-ok">✓</span><div><b>{{ boardStats.seen }} / {{ boardStats.total }}</b><small>Seen today</small></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tc-cols" *ngIf="!isLoading">
+    <!-- Waiting -->
+    <section class="tc-col">
+      <header class="tc-col-head tc-head-wait"><span>⏳ Waiting <small>check-in order</small></span><b>{{ boardItems('waiting').length }}</b></header>
+      <div class="tc-col-body">
+        <article *ngFor="let a of boardItems('waiting'); trackBy: trackById" class="tc-card" [ngClass]="'tc-pri-' + (a.priority || 'normal')">
+          <ng-container *ngTemplateOutlet="cardHead; context: { $implicit: a }"></ng-container>
+          <div class="tc-chips">
+            <span class="tc-chip" *ngIf="a.patientType">{{ a.patientType }}</span>
+            <span class="tc-chip">Slot {{ a.time }}</span>
+            <span class="tc-chip" *ngIf="waitingMinutes(a) as w" [class.tc-chip-alert]="w >= 20">Waiting {{ w }} min</span>
+            <span class="tc-chip" *ngIf="waitingMinutes(a) === 0">Just arrived</span>
+          </div>
+          <div class="tc-card-foot">
+            <button class="tc-btn tc-btn-start" [disabled]="a.checkedOut === true"
+              (click)="a.checkedOut === false && startConsultation(a)">▶ Start</button>
+            <ng-container *ngTemplateOutlet="iconRow; context: { $implicit: a }"></ng-container>
+          </div>
+        </article>
+        <p class="tc-empty" *ngIf="!boardItems('waiting').length">{{ boardSearch ? 'No match' : 'No patients waiting' }}</p>
+      </div>
+    </section>
+
+    <!-- In consultation -->
+    <section class="tc-col tc-col-wide">
+      <header class="tc-col-head tc-head-consult"><span>🩺 In consultation</span><b>{{ boardItems('consult').length }}</b></header>
+      <div class="tc-col-body">
+        <article *ngFor="let a of boardItems('consult'); trackBy: trackById" class="tc-card tc-card-active"
+          [class.tc-overtime]="a.overTime" [ngClass]="'tc-pri-' + (a.priority || 'normal')">
+          <div class="tc-active-top">
+            <ng-container *ngTemplateOutlet="cardHead; context: { $implicit: a }"></ng-container>
+            <div class="tc-timer" [class.tc-timer-over]="a.overTime">{{ timerText(a.elapsedTime) }}</div>
+          </div>
+          <div class="tc-chips">
+            <span class="tc-chip tc-chip-alert" *ngIf="a.overTime">⏰ Over time</span>
+            <span class="tc-chip" *ngIf="a.patientType">{{ a.patientType }}</span>
+            <span class="tc-chip">Slot {{ a.time }}</span>
+            <span class="tc-chip" *ngIf="a.isReferred">↗ Referred</span>
+            <span class="tc-chip tc-chip-info" *ngIf="followUpByAppt[a.id]">{{ followUpButtonLabel(a) }}</span>
+          </div>
+          <div class="tc-tiles">
+            <button class="tc-tile" (click)="showOpdModal = true; selectedAppointment = a"><img src="/notes.svg" alt="">OPD Notes</button>
+            <button class="tc-tile" (click)="showPrescriptionModal = true; selectedAppointment = a"><img src="/RX.svg" alt="">Prescription</button>
+            <button class="tc-tile" (click)="showInvestigationModal = true; selectedAppointment = a"><img src="/lab.svg" alt="">Investigation</button>
+            <button class="tc-tile" (click)="view({ prn: a.prnNumber })"><img src="/p-history-doc.svg" alt="">P. History</button>
+            <button class="tc-tile" (click)="openEstimationPopup(a)"><img src="/est.svg" alt="">P. Counselling</button>
+            <button class="tc-tile" [disabled]="a.isReferred" (click)="openReferralPopup(a)"><img src="/cc.svg" alt="">CC</button>
+            <button class="tc-tile" [disabled]="a.isfollowup || a.type === 'followUp'"
+              (click)="!(a.isfollowup && a.type === 'followUp') && followUp(a)"><img src="/follow-up-icon.svg" alt="">{{ followUpButtonLabel(a) }}</button>
+            <button class="tc-tile" (click)="postPondAppointment(a)"><img src="/pause.svg" alt="">Postpone</button>
+            <button class="tc-tile" [disabled]="a.checkedOut === true"
+              (click)="a.checkedOut === false && startConsultation(a)"><img src="/start.svg" alt="">Start</button>
+            <button class="tc-tile tc-tile-finish" [disabled]="a.endConsultationTime !== null"
+              (click)="a.checkedOut === true && a.endConsultationTime === null && finishConsultation(a)"><img src="/finish.svg" alt="">Finish</button>
+          </div>
+        </article>
+        <p class="tc-empty" *ngIf="!boardItems('consult').length">{{ boardSearch ? 'No match' : 'Press Start on a waiting patient' }}</p>
+      </div>
+    </section>
+
+    <!-- Postponed -->
+    <section class="tc-col">
+      <header class="tc-col-head tc-head-post"><span>⏸ Postponed</span><b>{{ boardItems('postponed').length }}</b></header>
+      <div class="tc-col-body">
+        <article *ngFor="let a of boardItems('postponed'); trackBy: trackById" class="tc-card" [ngClass]="'tc-pri-' + (a.priority || 'normal')">
+          <ng-container *ngTemplateOutlet="cardHead; context: { $implicit: a }"></ng-container>
+          <div class="tc-chips">
+            <span class="tc-chip" *ngIf="a.patientType">{{ a.patientType }}</span>
+            <span class="tc-chip">Slot {{ a.time }}</span>
+            <span class="tc-chip tc-chip-warn">Postponed</span>
+          </div>
+          <div class="tc-card-foot">
+            <button class="tc-btn tc-btn-resume" [disabled]="a.checkedOut === true"
+              (click)="a.checkedOut === false && startConsultation(a)">↻ Start</button>
+            <ng-container *ngTemplateOutlet="iconRow; context: { $implicit: a }"></ng-container>
+          </div>
+        </article>
+        <p class="tc-empty tc-empty-dashed" *ngIf="!boardItems('postponed').length">Postponed patients wait here until you start them again</p>
+      </div>
+    </section>
+
+    <!-- Completed -->
+    <section class="tc-col">
+      <header class="tc-col-head tc-head-done"><span>✓ Completed</span><b>{{ boardItems('done').length }}</b></header>
+      <div class="tc-col-body">
+        <article *ngFor="let a of boardItems('done'); trackBy: trackById" class="tc-card tc-card-done">
+          <ng-container *ngTemplateOutlet="cardHead; context: { $implicit: a }"></ng-container>
+          <div class="tc-chips">
+            <span class="tc-chip">Slot {{ a.time }}</span>
+            <span class="tc-chip" *ngIf="consultMinutes(a) !== null">took {{ consultMinutes(a) }} min</span>
+            <span class="tc-chip tc-chip-info" *ngIf="followUpByAppt[a.id]">{{ followUpButtonLabel(a) }}</span>
+          </div>
+          <div class="tc-card-foot">
+            <button class="tc-btn tc-btn-ghost" (click)="showOpdModal = true; selectedAppointment = a"><img src="/notes.svg" alt=""> OPD Notes</button>
+            <ng-container *ngTemplateOutlet="iconRow; context: { $implicit: a }"></ng-container>
+          </div>
+        </article>
+        <p class="tc-empty" *ngIf="!boardItems('done').length">{{ boardSearch ? 'No match' : 'None yet' }}</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Card header: avatar, name, PRN, priority (with the same tooltip as the table), queue number. -->
+<ng-template #cardHead let-a>
+  <div class="tc-card-head">
+    <span class="tc-avatar">{{ initials(a.patientName) }}</span>
+    <div class="tc-who">
+      <div class="tc-name">
+        {{ a.patientName }}
+        <span *ngIf="a.priority && a.priority !== 'normal'" class="priority-icon-chip" [ngClass]="'chip-' + a.priority"
+          [pTooltip]="(a.priorityReason || a.priority | titlecase) + (a.prioritySetBy ? ' — set by ' + a.prioritySetBy : '')" tooltipPosition="top">
+          <ng-container [ngSwitch]="a.priority">
+            <span *ngSwitchCase="'critical'">⚠️</span>
+            <span *ngSwitchCase="'emergency'">🚨</span>
+            <span *ngSwitchCase="'staff'">👤</span>
+            <span *ngSwitchCase="'vip'">⭐</span>
+            <span *ngSwitchCase="'senior'">👴</span>
+            <span *ngSwitchCase="'disabled'">♿</span>
+          </ng-container>
+        </span>
+      </div>
+      <div class="tc-sub">PRN {{ a.prnNumber || '-' }} · {{ a.date | date:'dd-MM-yyyy' }}</div>
+    </div>
+  </div>
+</ng-template>
+
+<!-- Every row action from the old table, as icon buttons (same handlers and guards). -->
+<ng-template #iconRow let-a>
+  <div class="tc-icons">
+    <button class="tc-ic" pTooltip="OPD Notes" tooltipPosition="top" (click)="showOpdModal = true; selectedAppointment = a"><img src="/notes.svg" alt="OPD Notes"></button>
+    <button class="tc-ic" pTooltip="Prescription" tooltipPosition="top" (click)="showPrescriptionModal = true; selectedAppointment = a"><img src="/RX.svg" alt="Prescription"></button>
+    <button class="tc-ic" pTooltip="Investigation" tooltipPosition="top" (click)="showInvestigationModal = true; selectedAppointment = a"><img src="/lab.svg" alt="Investigation"></button>
+    <button class="tc-ic" pTooltip="P. History" tooltipPosition="top" (click)="view({ prn: a.prnNumber })"><img src="/p-history-doc.svg" alt="P. History"></button>
+    <button class="tc-ic" pTooltip="P. Counselling" tooltipPosition="top" (click)="openEstimationPopup(a)"><img src="/est.svg" alt="P. Counselling"></button>
+    <button class="tc-ic" pTooltip="CC" tooltipPosition="top" [disabled]="a.isReferred" (click)="openReferralPopup(a)"><img src="/cc.svg" alt="CC"></button>
+    <button class="tc-ic" [pTooltip]="followUpButtonLabel(a)" tooltipPosition="top" [disabled]="a.isfollowup || a.type === 'followUp'"
+      (click)="!(a.isfollowup && a.type === 'followUp') && followUp(a)"><img src="/follow-up-icon.svg" alt="Follow-up"></button>
+    <button class="tc-ic" pTooltip="Postpone" tooltipPosition="top" (click)="postPondAppointment(a)"><img src="/pause.svg" alt="Postpone"></button>
+    <button class="tc-ic" pTooltip="Finish" tooltipPosition="top" [disabled]="a.endConsultationTime !== null"
+      (click)="a.checkedOut === true && a.endConsultationTime === null && finishConsultation(a)"><img src="/finish.svg" alt="Finish"></button>
+  </div>
+</ng-template>
+
+<!-- ═══ Phone (≤500px): unchanged layout. ═══ -->
+<div class="container" *ngIf="!showOpdModal && !isDesktopView">
   <div class="close-opd" (click)="openCloseOpdPopup()">
     <img src="/close-opd.svg"> Close OPD
   </div>
@@ -9,7 +194,7 @@
     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="#10bd38" d="M9.75 20.85c1.78-.7 1.39-2.63.49-3.85c-.89-1.25-2.12-2.11-3.36-2.94A9.8 9.8 0 0 1 4.54 12c-.28-.33-.85-.94-.27-1.06c.59-.12 1.61.46 2.13.68c.91.38 1.81.82 2.65 1.34l1.01-1.7C8.5 10.23 6.5 9.32 4.64 9.05c-1.06-.16-2.18.06-2.54 1.21c-.32.99.19 1.99.77 2.77c1.37 1.83 3.5 2.71 5.09 4.29c.34.33.75.72.95 1.18c.21.44.16.47-.31.47c-1.24 0-2.79-.97-3.8-1.61l-1.01 1.7c1.53.94 4.09 2.41 5.96 1.79m11.09-15.6c.22-.22.22-.58 0-.79l-1.3-1.3a.56.56 0 0 0-.78 0l-1.02 1.02l2.08 2.08M11 10.92V13h2.08l6.15-6.15l-2.08-2.08z"/></svg> Signature
   </button>
 </div>
-<div class="table-container" *ngIf="(!isLoading || !isDesktopView) && !showOpdModal">
+<div class="table-container" *ngIf="!isDesktopView && !showOpdModal">
   <!-- Priority legend — helps doctor learn icon meanings -->
   <div class="priority-legend">
     <span class="legend-label">Priority:</span>

@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, Output, EventEmitter, ViewChild, ElementRef } from '@angular/core';
+import { Component, OnInit, Input, Output, EventEmitter, ViewChild, ElementRef, NgZone, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { HandWrittenComponent } from '../hand-written/hand-written.component';
 import { OpdAssessmentsService } from '../../services/opd-assessment/opd-assessments.service';
@@ -22,6 +22,7 @@ import {
   FOLLOW_UP_CUSTOM, FOLLOW_UP_OPTIONS, VACCINE_GROUPS, VaccinationEntry, followUpPrintText, parseVaccinations, vaccineAge,
 } from '../../shared/opd/followup-vaccination';
 import { VoiceOpdService } from '../../services/voice-opd/voice-opd.service';
+import { DieteticsService } from '../../services/dietetics.service';
 import { openServerPdf, serverPdfErrorMessage } from '../../shared/pdf/open-server-pdf';
 import {
   AdmitContext,
@@ -57,7 +58,102 @@ export class OpdAssessmentComponent {
       treatmentPlan: this.treatmentPlanComp
     };
     console.log('✅ sectionRefs ready:', this.sectionRefs);
+    this.watchSections();
+    this.fitToScreen();
+    if (typeof window !== 'undefined') window.addEventListener('resize', this.onWindowResize);
   }
+
+  ngOnDestroy() {
+    this.stopWatchingSections?.();
+    if (typeof window !== 'undefined') window.removeEventListener('resize', this.onWindowResize);
+  }
+
+  private host = inject(ElementRef);
+  private onWindowResize = () => this.fitToScreen();
+
+  /** Sizes the form to the screen below the dashboard header (see .opd-shell CSS). */
+  private fitToScreen(): void {
+    if (typeof window === 'undefined') return;
+    const shell = (this.host.nativeElement as HTMLElement).querySelector('.opd-shell') as HTMLElement | null;
+    if (!shell) return;
+    const top = shell.getBoundingClientRect().top + window.scrollY;
+    shell.style.setProperty('--opd-top', `${Math.max(0, Math.round(top)) + 8}px`);
+  }
+
+  // ── Section menu (layout only) ─────────────────────────────────────────
+  get navSections(): { id: string; label: string }[] {
+    return [
+      { id: 'opd-sec-patient', label: 'Patient & Vitals' },
+      { id: 'opd-sec-nutrition', label: 'Nutrition & Pain' },
+      { id: 'opd-sec-assessment', label: 'Assessment' },
+      ...(this.showOphthalmology ? [{ id: 'opd-sec-ophthalmology', label: 'Ophthalmology' }] : []),
+      { id: 'opd-sec-prescription', label: 'Prescription' },
+      { id: 'opd-sec-investigations', label: 'Investigations' },
+      { id: 'opd-sec-screening', label: 'Screening' },
+      { id: 'opd-sec-vaccination', label: 'Vaccination' },
+      { id: 'opd-sec-followup', label: 'Follow-up' },
+      { id: 'opd-sec-doctor', label: 'Staff & Doctor' },
+    ];
+  }
+  trackSection = (_: number, s: { id: string }) => s.id;
+
+  // Doctor / staff / consultant come from the appointment, so they're shown as
+  // text; these open the editable boxes (also opened when a value is missing).
+  editSigner = false;
+  editConsultant = false;
+  get signerIncomplete(): boolean {
+    const f = this.formData || {};
+    return ![f.doctorName, f.kmcNo, f.staffName, f.staffEmpId].every(v => String(v ?? '').trim());
+  }
+  activeSection = 'opd-sec-patient';
+  private zone = inject(NgZone);
+
+  scrollToSection(id: string): void {
+    this.activeSection = id;
+    if (typeof document === 'undefined') return;
+    const root = this.host.nativeElement as HTMLElement;
+    const el = root.querySelector('#' + id) as HTMLElement | null;
+    const pane = root.querySelector('.opd-body') as HTMLElement | null;
+    if (!el) return;
+    // Desktop: scroll only the sections pane, so the strip and menu don't move.
+    if (pane && pane.scrollHeight > pane.clientHeight) {
+      pane.scrollTo({ top: pane.scrollTop + el.getBoundingClientRect().top - pane.getBoundingClientRect().top, behavior: 'smooth' });
+    } else {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  /** Highlights the menu item of the section at the top of the sections pane
+   *  (the last one once the pane is scrolled to the bottom). Listens outside
+   *  Angular and only re-renders when the highlighted section changes. */
+  private watchSections(): void {
+    if (typeof window === 'undefined') return;
+    const root = this.host.nativeElement as HTMLElement;
+    const pane = root.querySelector('.opd-body') as HTMLElement | null;
+    if (!pane) return;
+    const update = () => {
+      const secs = Array.from(root.querySelectorAll('.opd-sec')) as HTMLElement[];
+      if (!secs.length) return;
+      const paneScrolls = pane.scrollHeight > pane.clientHeight + 1;
+      const atBottom = paneScrolls
+        ? pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 4
+        : window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const line = (paneScrolls ? pane.getBoundingClientRect().top : 0) + 40;
+      let id = secs[0].id;
+      if (atBottom) id = secs[secs.length - 1].id;
+      else for (const s of secs) { if (s.getBoundingClientRect().top <= line) id = s.id; else break; }
+      if (id !== this.activeSection) this.zone.run(() => { this.activeSection = id; });
+    };
+    this.zone.runOutsideAngular(() => {
+      pane.addEventListener('scroll', update, { passive: true });
+      window.addEventListener('scroll', update, { passive: true });
+    });
+    this.stopWatchingSections = () => {
+      pane.removeEventListener('scroll', update);
+      window.removeEventListener('scroll', update);
+    };
+  }
+  private stopWatchingSections: (() => void) | null = null;
 
 
   @Input() appointmentId: number | undefined | null = null;
@@ -209,7 +305,32 @@ export class OpdAssessmentComponent {
   } else {
     this.resetForm();
   }
+    this.loadDietTypes();
+  }
 
+  // ── Diet type options come from the diet master (Dietetics → Setup) ──────
+  // NPO and tube feeds are left out: the form has its own NPO and Enteral feed
+  // fields. Falls back to the old fixed list if the master can't be loaded.
+  private dietetics = inject(DieteticsService);
+  private static readonly FALLBACK_DIETS = [
+    'Liquid diet', 'Normal Soft diet', 'Diabetic Diet', 'Low salt', 'Salt free', 'Renal diet', 'Low fat cholesterol',
+  ];
+  dietTypes: string[] = OpdAssessmentComponent.FALLBACK_DIETS;
+  private loadDietTypes(): void {
+    this.dietetics.listDiets({ activeOnly: true }).subscribe({
+      next: (rows) => {
+        const names = (rows || [])
+          .filter(d => d.kind !== 'FEED' && !/^\s*npo\b/i.test(d.name))
+          .map(d => d.name);
+        if (names.length) this.dietTypes = names;
+      },
+      error: () => { /* keep the fallback list */ },
+    });
+  }
+  /** A saved value that isn't in the current list (old note / renamed diet). */
+  get dietTypeIsOld(): boolean {
+    const v = (this.formData?.dietType || '').trim();
+    return !!v && !this.dietTypes.includes(v);
   }
   resetForm() {
     this.formData = {

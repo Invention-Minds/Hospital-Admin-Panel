@@ -1,447 +1,423 @@
-<form (ngSubmit)="submitForm()" class="form-container">
+<form (ngSubmit)="submitForm()" class="form-container opd-shell">
 
-  <!-- Patient Info -->
-  <h3>Patient Info</h3>
-  <div class="form-row">
-    <div class="input-container">
-      <input type="text" id="patientName" [(ngModel)]="formData.patientName" name="patientName" required placeholder=" "
-        class="custom-input">
-      <label for="patientName" class="custom-label">Patient Name</label>
-    </div>
-
-    <div class="input-container">
-      <input type="number" id="age" [(ngModel)]="formData.age" name="age" required placeholder=" " class="custom-input">
-      <label for="age" class="custom-label">Age</label>
-    </div>
-
-    <div class="input-container">
-      <select id="gender" [(ngModel)]="formData.gender" name="gender" required class="custom-input">
-        <option value="" disabled selected hidden></option>
-        <option value="Male">Male</option>
-        <option value="Female">Female</option>
-      </select>
-      <label for="gender" class="custom-label">Gender</label>
-    </div>
-
-    <div class="input-container">
-      <input type="text" id="uhid" [(ngModel)]="formData.uhid" name="uhid" placeholder=" " class="custom-input">
-      <label for="uhid" class="custom-label">UHID</label>
-    </div>
-  </div>
-
-  <div class="form-row">
-    <div class="input-container">
-      <input type="text" id="height" [(ngModel)]="formData.height" name="height" placeholder=" " class="custom-input">
-      <label for="height" class="custom-label">Height</label>
-    </div>
-
-    <div class="input-container">
-      <input type="text" id="weight" [(ngModel)]="formData.weight" name="weight" placeholder=" " class="custom-input">
-      <label for="weight" class="custom-label">Weight</label>
-    </div>
-  </div>
-
-  <div class="form-row">
-    <div class="input-container">
-      <app-doctor-select [source]="'doctors'" [(ngModel)]="formData.consultant" name="consultant"></app-doctor-select>
-      <label for="consultant" class="custom-label">Consultant</label>
-    </div>
-
-    <div class="input-container">
-      <input type="text" id="department" [(ngModel)]="formData.department" name="department" placeholder=" "
-        class="custom-input">
-      <label for="department" class="custom-label">Department</label>
-    </div>
-
-    <div class="input-container">
-      <input type="date" id="date" [(ngModel)]="formData.date" name="date" class="custom-input">
-      <label for="date" class="custom-label">Date</label>
-    </div>
-
-    <div class="input-container">
-      <input type="time" id="assessmentTime" [(ngModel)]="formData.assessmentTime" name="assessmentTime"
-        class="custom-input">
-      <label for="assessmentTime" class="custom-label">Assessment Time</label>
-    </div>
-  </div>
-
-  <!-- Vitals -->
-  <h3>Vitals</h3>
-  <div class="form-row">
-    <div class="input-container">
-      <input type="text" id="hr" [(ngModel)]="formData.hr" name="hr" placeholder=" " class="custom-input">
-      <label for="hr" class="custom-label">HR</label>
-    </div>
-    <div class="input-container">
-      <input type="text" id="rr" [(ngModel)]="formData.rr" name="rr" placeholder=" " class="custom-input">
-      <label for="rr" class="custom-label">RR</label>
-    </div>
-    <div class="input-container">
-      <input type="text" id="pulse" [(ngModel)]="formData.pulse" name="pulse" placeholder=" " class="custom-input">
-      <label for="pulse" class="custom-label">Pulse</label>
-    </div>
-    <div class="input-container">
-      <input type="text" id="bp" [(ngModel)]="formData.bp" name="bp" placeholder=" " class="custom-input">
-      <label for="bp" class="custom-label">BP</label>
-    </div>
-    <div class="input-container">
-      <input type="text" id="temp" [(ngModel)]="formData.temp" name="temp" placeholder=" " class="custom-input">
-      <label for="temp" class="custom-label">Temp</label>
-    </div>
-    <div class="input-container">
-      <input type="text" id="spo2" [(ngModel)]="formData.spo2" name="spo2" placeholder=" " class="custom-input">
-      <label for="spo2" class="custom-label">SPO2</label>
-    </div>
-  </div>
-
-  <!-- Nutrition -->
-  <h3>Nutritional Assessment</h3>
-  <div class="form-row">
-    <div class="input-container">
-      <select id="dietType" [(ngModel)]="formData.dietType" name="dietType" class="custom-input">
-        <option value="" disabled selected hidden></option>
-        <option>Liquid diet</option>
-        <option>Normal Soft diet</option>
-        <option>Diabetic Diet</option>
-        <option>Low salt</option>
-        <option>Salt free</option>
-        <option>Renal diet</option>
-        <option>Low fat cholesterol</option>
-      </select>
-      <label for="dietType" class="custom-label">Diet Type</label>
-    </div>
-
-    <div class="input-container">
-      <input type="text" id="enteralFeed" [(ngModel)]="formData.enteralFeed" name="enteralFeed" placeholder=" "
-        class="custom-input">
-      <label for="enteralFeed" class="custom-label">Enteral Feed (RT/PEG/JJ)</label>
-    </div>
-    <div class="input-container">
-      <input type="text" id="allergies" [(ngModel)]="formData.allergies" name="allergies" placeholder=" "
-        class="custom-input">
-      <label for="allergies" class="custom-label">Allergies</label>
-    </div>
-    <label>
-      <input type="checkbox" [(ngModel)]="formData.npo" name="npo"> NPO
-    </label>
-  </div>
-
-  <!-- <div class="form-row">
-      <label>
-        <input type="checkbox" [(ngModel)]="formData.npo" name="npo"> NPO
-      </label>
-      <div class="input-container">
-        <input type="text" id="allergies" [(ngModel)]="formData.allergies" name="allergies"
-               placeholder=" " class="custom-input">
-        <label for="allergies" class="custom-label">Allergies</label>
+  <!-- Patient strip — read-only summary of the fields in "Patient & Vitals" -->
+  <div class="opd-strip">
+    <span class="opd-avatar">{{ (formData?.patientName || '?').trim().charAt(0).toUpperCase() }}</span>
+    <div class="opd-strip-who">
+      <div class="opd-strip-name">{{ formData?.patientName || 'Patient' }}</div>
+      <div class="opd-strip-sub">
+        <span *ngIf="formData?.uhid">PRN {{ formData.uhid }}</span>
+        <span *ngIf="formData?.age"> · {{ formData.age }} y</span>
+        <span *ngIf="formData?.gender"> · {{ formData.gender }}</span>
+        <span *ngIf="formData?.department"> · {{ formData.department }}</span>
+        <span *ngIf="formData?.date"> · {{ formData.date | date:'dd MMM yyyy' }}</span>
       </div>
-    </div> -->
-
-  <!-- Pain Score -->
-  <h3>Pain Score</h3>
-  <div class="form-row">
-    <label><input type="radio" [(ngModel)]="formData.painScore" value="0" name="painScore"> 0 - No hurt</label>
-    <label><input type="radio" [(ngModel)]="formData.painScore" value="1-3" name="painScore"> 1-3 Mild</label>
-    <label><input type="radio" [(ngModel)]="formData.painScore" value="4-7" name="painScore"> 4-7 Moderate</label>
-    <label><input type="radio" [(ngModel)]="formData.painScore" value="8-10" name="painScore"> 8-10 Severe</label>
-  </div>
-
-  <!--
-    Assessment template picker. Selecting a doctor/department template makes the
-    Voice Assessment below dynamic — recording (or typing) fills THIS template's
-    fields instead of the fixed History/Examination/Investigation/Plan boxes.
-  -->
-  <h3>Assessment</h3>
-  <div class="form-row template-picker-row" *ngIf="availableTemplates.length > 0 || isTemplated">
-    <div class="input-container">
-      <select class="custom-input"
-              [value]="selectedTemplateId"
-              (change)="onTemplateSelected($any($event.target).value)">
-        <option value="">— No template (legacy form only) —</option>
-        <option *ngFor="let t of availableTemplates" [value]="t.id">
-          {{ t.name }}{{ t.isDefault ? ' (default)' : '' }}
-        </option>
-      </select>
-      <label class="custom-label">Department template</label>
     </div>
+    <span class="opd-chip opd-chip-red" *ngIf="formData?.allergies">⚠ Allergy: {{ formData.allergies }}</span>
   </div>
 
-  <!-- Handwritten Sections -->
-  <!-- <app-hand-written label="History" (valueChange)="formData.history = $event" [initialValue]="formData.history"></app-hand-written>
-    <app-hand-written label="Examination" (valueChange)="formData.examination = $event" [initialValue]="formData.examination"></app-hand-written>
-    <app-hand-written label="Investigation" (valueChange)="formData.investigation = $event" [initialValue]="formData.investigation"></app-hand-written>
-    <app-hand-written label="Treatment Plan" (valueChange)="formData.treatmentPlan = $event" [initialValue]="formData.treatmentPlan"></app-hand-written> -->
-
-  <!-- <app-hand-written
-    label="History"
-    #historyComp
-    (focusEvent)="setActivePad('history')"
-    (saveEvent)="onHandWrittenSaved($event, 'history')"
-    [initialValue]="formData.history">
-  </app-hand-written>
-  
-  <app-hand-written
-    label="Examination"
-    #examinationComp
-    (focusEvent)="setActivePad('examination')"
-    (saveEvent)="onHandWrittenSaved($event, 'examination')"
-    [initialValue]="formData.examination">
-  </app-hand-written>
-  
-  <app-hand-written
-    label="Investigation"
-    #investigationComp
-    (focusEvent)="setActivePad('investigation')"
-    (saveEvent)="onHandWrittenSaved($event, 'investigation')"
-    [initialValue]="formData.investigation">
-  </app-hand-written>
-  
-  <app-hand-written
-    label="Treatment Plan"
-    #treatmentPlanComp
-    (focusEvent)="setActivePad('treatmentPlan')"
-    (saveEvent)="onHandWrittenSaved($event, 'treatmentPlan')"
-    [initialValue]="formData.treatmentPlan">
-  </app-hand-written> -->
-  <h3>Voice Assessment</h3>
-  <p class="voice-hint" *ngIf="isTemplated">
-    Recording structures your speech into <strong>{{ selectedTemplateName }}</strong>'s fields below.
-    You can also type rough notes and use “Auto-fill”.
-  </p>
-
-  <div class="voice-controls">
-    <button type="button" (click)="startRecording()" [disabled]="isRecording" [class.recording]="isRecording">
-      🎤 Start Recording
-    </button>
-
-    <button type="button" (click)="stopRecording()" [disabled]="!isRecording">
-      ⏹ Stop Recording
-    </button>
-    <span class="voice-busy" *ngIf="voiceProcessing">Transcribing &amp; structuring…</span>
-  </div>
-
-  <!-- Typed dictation alternate (works with or without a mic) -->
-  <div class="ai-fill-box" *ngIf="isTemplated">
-    <label class="ai-fill-label">✨ …or type / paste your notes</label>
-    <textarea class="ai-fill-text" rows="3" [(ngModel)]="aiDictation" name="aiDictation"
-              placeholder="e.g. '32M c/o fever 3 days, throat pain. O/E throat congested, chest clear. Imp viral pharyngitis. Plan: Dolo 650 TDS x5d, warm saline gargle, review SOS.'"></textarea>
-    <div class="ai-fill-actions">
-      <button type="button" class="ai-fill-btn" (click)="autoFillFromAi()" [disabled]="aiDrafting">
-        {{ aiDrafting ? 'Structuring…' : '✨ Auto-fill with AI' }}
+  <div class="opd-layout">
+    <!-- Section menu -->
+    <nav class="opd-nav" aria-label="OPD note sections">
+      <button type="button" *ngFor="let s of navSections; trackBy: trackSection" class="opd-nav-item"
+        [class.on]="activeSection === s.id" (click)="scrollToSection(s.id)">
+        <i></i>{{ s.label }}
       </button>
-      <span class="ai-fill-hint">Fills the template fields below — review &amp; edit before saving.</span>
+    </nav>
+
+    <div class="opd-body">
+
+      <!-- Patient & Vitals -->
+      <section class="opd-sec" id="opd-sec-patient">
+        <h3 class="opd-sec-t">Patient Info</h3>
+        <div class="form-row">
+          <div class="input-container">
+            <input type="text" id="patientName" [(ngModel)]="formData.patientName" name="patientName" required placeholder=" "
+              class="custom-input">
+            <label for="patientName" class="custom-label">Patient Name</label>
+          </div>
+
+          <div class="input-container">
+            <input type="number" id="age" [(ngModel)]="formData.age" name="age" required placeholder=" " class="custom-input">
+            <label for="age" class="custom-label">Age</label>
+          </div>
+
+          <div class="input-container">
+            <select id="gender" [(ngModel)]="formData.gender" name="gender" required class="custom-input">
+              <option value="" disabled selected hidden></option>
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+            <label for="gender" class="custom-label">Gender</label>
+          </div>
+
+          <div class="input-container">
+            <input type="text" id="uhid" [(ngModel)]="formData.uhid" name="uhid" placeholder=" " class="custom-input">
+            <label for="uhid" class="custom-label">UHID</label>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <!-- Consultant is known from the appointment: shown as text, with
+               "Change" for the rare case it needs correcting. -->
+          <div class="input-container" *ngIf="editConsultant || !formData?.consultant; else consultantRO"
+            (focusin)="editConsultant = true">
+            <app-doctor-select [source]="'doctors'" [(ngModel)]="formData.consultant" name="consultant"></app-doctor-select>
+            <label for="consultant" class="custom-label">Consultant</label>
+          </div>
+          <ng-template #consultantRO>
+            <div class="input-container opd-ro">
+              <span class="opd-ro-label">Consultant</span>
+              <span class="opd-ro-value">{{ formData.consultant }}</span>
+              <button type="button" class="opd-link" (click)="editConsultant = true">Change</button>
+            </div>
+          </ng-template>
+
+          <div class="input-container">
+            <input type="text" id="department" [(ngModel)]="formData.department" name="department" placeholder=" "
+              class="custom-input">
+            <label for="department" class="custom-label">Department</label>
+          </div>
+
+          <div class="input-container">
+            <input type="date" id="date" [(ngModel)]="formData.date" name="date" class="custom-input">
+            <label for="date" class="custom-label">Date</label>
+          </div>
+
+          <div class="input-container">
+            <input type="time" id="assessmentTime" [(ngModel)]="formData.assessmentTime" name="assessmentTime"
+              class="custom-input">
+            <label for="assessmentTime" class="custom-label">Assessment Time</label>
+          </div>
+        </div>
+
+        <h3 class="opd-sec-t">Vitals</h3>
+        <div class="opd-vitals">
+          <label class="opd-vital"><span>HR</span><input type="text" id="hr" [(ngModel)]="formData.hr" name="hr"></label>
+          <label class="opd-vital"><span>RR</span><input type="text" id="rr" [(ngModel)]="formData.rr" name="rr"></label>
+          <label class="opd-vital"><span>Pulse</span><input type="text" id="pulse" [(ngModel)]="formData.pulse" name="pulse"></label>
+          <label class="opd-vital"><span>BP</span><input type="text" id="bp" [(ngModel)]="formData.bp" name="bp"></label>
+          <label class="opd-vital"><span>Temp</span><input type="text" id="temp" [(ngModel)]="formData.temp" name="temp"></label>
+          <label class="opd-vital"><span>SPO2</span><input type="text" id="spo2" [(ngModel)]="formData.spo2" name="spo2"></label>
+          <label class="opd-vital"><span>Height</span><input type="text" id="height" [(ngModel)]="formData.height" name="height"></label>
+          <label class="opd-vital"><span>Weight</span><input type="text" id="weight" [(ngModel)]="formData.weight" name="weight"></label>
+        </div>
+      </section>
+
+      <!-- Nutrition & Pain -->
+      <section class="opd-sec" id="opd-sec-nutrition">
+        <h3 class="opd-sec-t">Nutritional Assessment</h3>
+        <div class="form-row">
+          <div class="input-container">
+            <select id="dietType" [(ngModel)]="formData.dietType" name="dietType" class="custom-input">
+              <option value="" disabled selected hidden></option>
+              <!-- From the diet master (Dietetics → Setup); see loadDietTypes() -->
+              <option *ngFor="let d of dietTypes" [value]="d">{{ d }}</option>
+              <option *ngIf="dietTypeIsOld" [value]="formData.dietType">{{ formData.dietType }} (previous)</option>
+            </select>
+            <label for="dietType" class="custom-label">Diet Type</label>
+          </div>
+
+          <div class="input-container">
+            <input type="text" id="enteralFeed" [(ngModel)]="formData.enteralFeed" name="enteralFeed" placeholder=" "
+              class="custom-input">
+            <label for="enteralFeed" class="custom-label">Enteral Feed (RT/PEG/JJ)</label>
+          </div>
+          <div class="input-container">
+            <input type="text" id="allergies" [(ngModel)]="formData.allergies" name="allergies" placeholder=" "
+              class="custom-input">
+            <label for="allergies" class="custom-label">Allergies</label>
+          </div>
+          <label class="opd-check">
+            <input type="checkbox" [(ngModel)]="formData.npo" name="npo"> NPO
+          </label>
+        </div>
+
+        <h3 class="opd-sec-t">Pain Score</h3>
+        <div class="form-row opd-radios">
+          <label><input type="radio" [(ngModel)]="formData.painScore" value="0" name="painScore"> 0 - No hurt</label>
+          <label><input type="radio" [(ngModel)]="formData.painScore" value="1-3" name="painScore"> 1-3 Mild</label>
+          <label><input type="radio" [(ngModel)]="formData.painScore" value="4-7" name="painScore"> 4-7 Moderate</label>
+          <label><input type="radio" [(ngModel)]="formData.painScore" value="8-10" name="painScore"> 8-10 Severe</label>
+        </div>
+      </section>
+
+      <!-- Assessment: template + voice + notes -->
+      <section class="opd-sec" id="opd-sec-assessment">
+        <div class="opd-sec-head">
+          <h3 class="opd-sec-t">Assessment</h3>
+          <!--
+            Assessment template picker. Selecting a doctor/department template makes the
+            Voice Assessment below dynamic — recording (or typing) fills THIS template's
+            fields instead of the fixed History/Examination/Investigation/Plan boxes.
+          -->
+          <div class="opd-template" *ngIf="availableTemplates.length > 0 || isTemplated">
+            <span>Template</span>
+            <select class="custom-input"
+                    [value]="selectedTemplateId"
+                    (change)="onTemplateSelected($any($event.target).value)"
+                    aria-label="Department template">
+              <option value="">— No template (legacy form only) —</option>
+              <option *ngFor="let t of availableTemplates" [value]="t.id">
+                {{ t.name }}{{ t.isDefault ? ' (default)' : '' }}
+              </option>
+            </select>
+          </div>
+        </div>
+
+        <div class="opd-voice" [class.is-recording]="isRecording">
+          <div class="opd-voice-text">
+            <b>Voice Assessment</b>
+            <span *ngIf="!isTemplated">Speak the consultation — History, Examination, Diagnosis, Investigation and Plan fill in below.</span>
+            <span *ngIf="isTemplated">Recording structures your speech into <strong>{{ selectedTemplateName }}</strong>'s fields below.
+              You can also type rough notes and use “Auto-fill”.</span>
+          </div>
+          <div class="voice-controls">
+            <button type="button" (click)="startRecording()" [disabled]="isRecording" [class.recording]="isRecording">
+              🎤 Start Recording
+            </button>
+
+            <button type="button" (click)="stopRecording()" [disabled]="!isRecording">
+              ⏹ Stop Recording
+            </button>
+            <span class="voice-busy" *ngIf="voiceProcessing">Transcribing &amp; structuring…</span>
+          </div>
+        </div>
+
+        <!-- Typed dictation alternate (works with or without a mic) -->
+        <div class="ai-fill-box" *ngIf="isTemplated">
+          <label class="ai-fill-label">✨ …or type / paste your notes</label>
+          <textarea class="ai-fill-text" rows="3" [(ngModel)]="aiDictation" name="aiDictation"
+                    placeholder="e.g. '32M c/o fever 3 days, throat pain. O/E throat congested, chest clear. Imp viral pharyngitis. Plan: Dolo 650 TDS x5d, warm saline gargle, review SOS.'"></textarea>
+          <div class="ai-fill-actions">
+            <button type="button" class="ai-fill-btn" (click)="autoFillFromAi()" [disabled]="aiDrafting">
+              {{ aiDrafting ? 'Structuring…' : '✨ Auto-fill with AI' }}
+            </button>
+            <span class="ai-fill-hint">Fills the template fields below — review &amp; edit before saving.</span>
+          </div>
+          <div class="ai-fill-error" *ngIf="aiError">{{ aiError }}</div>
+        </div>
+
+        <!-- Templated → render the doctor's dynamic template fields (filled by voice / AI) -->
+        <ng-container *ngIf="isTemplated; else legacyVoiceResult">
+          <app-template-form-renderer
+            [fields]="activeTemplateFields"
+            [values]="templateValues"
+            (valuesChange)="onTemplateValuesChange($event)">
+          </app-template-form-renderer>
+        </ng-container>
+
+        <!-- No template → the original fixed sections -->
+        <ng-template #legacyVoiceResult>
+          <div class="opd-notes-grid">
+            <div class="textarea-container">
+              <label>History</label>
+              <textarea [(ngModel)]="formData.history" name="history" rows="4" class="custom-textarea"
+                placeholder="History will appear here after voice recording">
+            </textarea>
+            </div>
+
+            <div class="textarea-container">
+              <label>Examination</label>
+              <textarea [(ngModel)]="formData.examination" name="examination" rows="4" class="custom-textarea"
+                placeholder="Examination will appear here">
+            </textarea>
+            </div>
+
+            <div class="textarea-container">
+              <label>Diagnosis</label>
+              <textarea [(ngModel)]="formData.diagnosis" name="diagnosis" rows="4" class="custom-textarea"
+                placeholder="Diagnosis will appear here">
+            </textarea>
+            </div>
+
+            <div class="textarea-container">
+              <label>Investigation</label>
+              <textarea [(ngModel)]="formData.investigation" name="investigation" rows="4" class="custom-textarea"
+                placeholder="Investigation will appear here">
+            </textarea>
+            </div>
+
+            <div class="textarea-container opd-span-2">
+              <label>Treatment Plan</label>
+              <textarea [(ngModel)]="formData.treatmentPlan" name="treatmentPlan" rows="4" class="custom-textarea"
+                placeholder="Treatment plan will appear here">
+            </textarea>
+            </div>
+          </div>
+        </ng-template>
+      </section>
+
+      <!-- Ophthalmology department form — rendered only for ophthalmology doctors.
+           Saves independently through its own endpoint, not with this note. -->
+      <section class="opd-sec" id="opd-sec-ophthalmology" *ngIf="showOphthalmology">
+        <h3 class="opd-sec-t">Ophthalmology</h3>
+        <app-ophthamology-template #eyeComp [appointment]="appointment">
+        </app-ophthamology-template>
+      </section>
+
+      <!-- Phase 9.22 — Prescription capture (full parity with consulting notes) -->
+      <section class="opd-sec" id="opd-sec-prescription">
+        <h3 class="opd-sec-t">Prescription</h3>
+        <app-prescription-capture
+          #prescriptionComp
+          [prn]="formData.uhid"
+          [patientName]="formData.patientName"
+          [doctorName]="formData.doctorName"
+          [doctorKmc]="formData.kmcNo">
+        </app-prescription-capture>
+      </section>
+
+      <!-- Lab / Radiology order — faithful paper-form grid; dispatched on note save -->
+      <section class="opd-sec" id="opd-sec-investigations">
+        <h3 class="opd-sec-t">Investigation Orders</h3>
+        <app-investigation-order
+          #investigationOrderComp
+          [prn]="formData.uhid"
+          [doctorId]="doctorId"
+          [doctorName]="formData.doctorName || formData.consultant"
+          [date]="formData.date"
+          [patientName]="formData.patientName"
+          [age]="formData.age"
+          [gender]="formData.gender"
+          [department]="formData.department"
+          [doctorKmc]="formData.kmcNo"
+          [showActions]="false">
+        </app-investigation-order>
+      </section>
+
+      <!-- Screening -->
+      <section class="opd-sec" id="opd-sec-screening">
+        <h3 class="opd-sec-t">Screening</h3>
+        <div class="form-row opd-radios">
+          <label><input type="checkbox" [(ngModel)]="formData.otherScreening" name="otherScreening"> Other Screening
+            Required</label>
+          <label><input type="checkbox" [(ngModel)]="formData.counsellingImplants" name="counsellingImplants"> Counselling on
+            Implants</label>
+        </div>
+      </section>
+
+      <!-- Vaccination — vaccines given at this visit (immunisation card list) -->
+      <section class="opd-sec" id="opd-sec-vaccination">
+        <h3 class="opd-sec-t">Vaccination</h3>
+        <div class="vacc-list">
+          <div class="vacc-row" *ngFor="let v of vaccinations; let i = index">
+            <label class="vacc-field vacc-field--vaccine">
+              <span>Vaccine</span>
+              <select class="custom-input" [(ngModel)]="v.vaccine" (ngModelChange)="onVaccineChange(v)" [name]="'vaccine' + i">
+                <option value="">Select vaccine</option>
+                <optgroup *ngFor="let g of vaccineGroups" [label]="g.age">
+                  <option *ngFor="let name of g.vaccines" [value]="name">{{ name }}</option>
+                </optgroup>
+              </select>
+            </label>
+            <label class="vacc-field vacc-field--age">
+              <span>Age</span>
+              <input class="custom-input" [value]="v.age || '—'" readonly tabindex="-1" />
+            </label>
+            <label class="vacc-field">
+              <span>Due date</span>
+              <input type="date" class="custom-input" [(ngModel)]="v.dueDate" [name]="'vaccineDue' + i" />
+            </label>
+            <label class="vacc-field">
+              <span>Given on</span>
+              <input type="date" class="custom-input" [(ngModel)]="v.givenOn" [name]="'vaccineDate' + i" />
+            </label>
+            <label class="vacc-field">
+              <span>Brand name</span>
+              <input class="custom-input" [(ngModel)]="v.brand" [name]="'vaccineBrand' + i" maxlength="80" />
+            </label>
+            <label class="vacc-field">
+              <span>Batch no.</span>
+              <input class="custom-input" [(ngModel)]="v.batchNo" [name]="'vaccineBatch' + i" maxlength="60" />
+            </label>
+            <label class="vacc-field">
+              <span>Expiry</span>
+              <input type="month" class="custom-input" [(ngModel)]="v.expiry" [name]="'vaccineExpiry' + i" />
+            </label>
+            <label class="vacc-field vacc-field--sign">
+              <span>Signature</span>
+              <input class="custom-input" [value]="v.signedBy || formData?.doctorName || '—'" readonly tabindex="-1" />
+            </label>
+            <button type="button" class="vacc-remove" (click)="removeVaccination(i)" title="Remove">✕</button>
+          </div>
+          <button type="button" class="vacc-add" (click)="addVaccination()">+ Add vaccine</button>
+        </div>
+      </section>
+
+      <!-- Follow-up / Review — last clinical item of the note. Saving with a
+           follow-up also marks the appointment for follow-up (Today's list). -->
+      <section class="opd-sec" id="opd-sec-followup">
+        <h3 class="opd-sec-t">Follow-up / Review</h3>
+        <div class="form-row followup-row">
+          <select class="custom-input followup-select" [(ngModel)]="followUpChoice" name="followUpChoice" title="Follow-up / Review">
+            <option value="">No follow-up</option>
+            <option *ngFor="let o of followUpOptions" [value]="o">{{ o }}</option>
+            <option [value]="followUpCustom">Custom…</option>
+          </select>
+          <input *ngIf="followUpChoice === followUpCustom" type="text" class="custom-input followup-custom"
+            [(ngModel)]="followUpCustomText" name="followUpCustomText" maxlength="100"
+            placeholder="e.g. 10 days, 2 weeks, after reports" />
+          <span class="followup-hint" *ngIf="followUpHint">{{ followUpHint }}</span>
+        </div>
+      </section>
+
+      <!-- Staff & Doctor -->
+      <section class="opd-sec" id="opd-sec-doctor">
+        <!-- Filled from the appointment, so shown as one line. "Change" (or any
+             missing value) opens the editable boxes below. -->
+        <ng-container *ngIf="!editSigner && !signerIncomplete; else signerEdit">
+          <h3 class="opd-sec-t">Signed by</h3>
+          <div class="opd-signer">
+            <span class="opd-signer-av">{{ (formData.doctorName || '?').replace('Dr.', '').trim().charAt(0).toUpperCase() }}</span>
+            <div class="opd-signer-who">
+              <div class="opd-signer-name">{{ formData.doctorName }} <span>· Medical Reg. No. {{ formData.kmcNo }}</span></div>
+              <div class="opd-signer-sub">Recorded by {{ formData.staffName }} (Emp ID {{ formData.staffEmpId }})</div>
+            </div>
+            <button type="button" class="opd-link" (click)="editSigner = true">Change</button>
+          </div>
+        </ng-container>
+        <ng-template #signerEdit>
+        <div (focusin)="editSigner = true">
+        <h3 class="opd-sec-t">Staff Details</h3>
+        <div class="form-row">
+          <div class="input-container">
+            <input type="text" id="staffName" [(ngModel)]="formData.staffName" name="staffName" required placeholder=" "
+              class="custom-input">
+            <label for="staffName" class="custom-label">Staff Name</label>
+          </div>
+          <div class="input-container">
+            <input type="text" id="staffEmpId" [(ngModel)]="formData.staffEmpId" name="staffEmpId" required placeholder=" "
+              class="custom-input">
+            <label for="staffEmpId" class="custom-label">Emp ID</label>
+          </div>
+        </div>
+
+        <h3 class="opd-sec-t">Doctor</h3>
+        <div class="form-row">
+          <div class="input-container">
+            <app-doctor-select [source]="'doctors'" [(ngModel)]="formData.doctorName" name="doctorName" required></app-doctor-select>
+            <label for="doctorName" class="custom-label">Doctor Name</label>
+          </div>
+          <div class="input-container">
+            <input type="text" id="kmcNo" [(ngModel)]="formData.kmcNo" name="kmcNo" required placeholder=" "
+              class="custom-input">
+            <label for="kmcNo" class="custom-label">Medical Registration No.</label>
+          </div>
+        </div>
+        </div>
+        </ng-template>
+      </section>
     </div>
-    <div class="ai-fill-error" *ngIf="aiError">{{ aiError }}</div>
   </div>
 
-  <h3>Voice Assessment Result</h3>
-
-  <!-- Templated → render the doctor's dynamic template fields (filled by voice / AI) -->
-  <ng-container *ngIf="isTemplated; else legacyVoiceResult">
-    <app-template-form-renderer
-      [fields]="activeTemplateFields"
-      [values]="templateValues"
-      (valuesChange)="onTemplateValuesChange($event)">
-    </app-template-form-renderer>
-  </ng-container>
-
-  <!-- No template → the original fixed sections -->
-  <ng-template #legacyVoiceResult>
-    <div class="form-row">
-      <div class="textarea-container">
-        <label>History</label>
-        <textarea [(ngModel)]="formData.history" name="history" rows="4" class="custom-textarea"
-          placeholder="History will appear here after voice recording">
-      </textarea>
-      </div>
-    </div>
-
-    <div class="form-row">
-      <div class="textarea-container">
-        <label>Examination</label>
-        <textarea [(ngModel)]="formData.examination" name="examination" rows="4" class="custom-textarea"
-          placeholder="Examination will appear here">
-      </textarea>
-      </div>
-    </div>
-
-    <div class="form-row">
-      <div class="textarea-container">
-        <label>Diagnosis</label>
-        <textarea [(ngModel)]="formData.diagnosis" name="diagnosis" rows="4" class="custom-textarea"
-          placeholder="Diagnosis will appear here">
-      </textarea>
-      </div>
-    </div>
-
-    <div class="form-row">
-      <div class="textarea-container">
-        <label>Investigation</label>
-        <textarea [(ngModel)]="formData.investigation" name="investigation" rows="4" class="custom-textarea"
-          placeholder="Investigation will appear here">
-      </textarea>
-      </div>
-    </div>
-
-    <div class="form-row">
-      <div class="textarea-container">
-        <label>Treatment Plan</label>
-        <textarea [(ngModel)]="formData.treatmentPlan" name="treatmentPlan" rows="4" class="custom-textarea"
-          placeholder="Treatment plan will appear here">
-      </textarea>
-      </div>
-    </div>
-  </ng-template>
-
-
-
-  <!-- Ophthalmology department form — rendered only for ophthalmology doctors.
-       Saves independently through its own endpoint, not with this note. -->
-  <ng-container *ngIf="showOphthalmology">
-    <h3>Ophthalmology</h3>
-    <app-ophthamology-template #eyeComp [appointment]="appointment">
-    </app-ophthamology-template>
-  </ng-container>
-
-  <!-- Phase 9.22 — Prescription capture (full parity with consulting notes) -->
-  <h3>Prescription</h3>
-  <app-prescription-capture
-    #prescriptionComp
-    [prn]="formData.uhid"
-    [patientName]="formData.patientName"
-    [doctorName]="formData.doctorName"
-    [doctorKmc]="formData.kmcNo">
-  </app-prescription-capture>
-
-  <!-- Lab / Radiology order — faithful paper-form grid; dispatched on note save -->
-  <h3>Investigation Orders</h3>
-  <app-investigation-order
-    #investigationOrderComp
-    [prn]="formData.uhid"
-    [doctorId]="doctorId"
-    [doctorName]="formData.doctorName || formData.consultant"
-    [date]="formData.date"
-    [patientName]="formData.patientName"
-    [age]="formData.age"
-    [gender]="formData.gender"
-    [department]="formData.department"
-    [doctorKmc]="formData.kmcNo"
-    [showActions]="false">
-  </app-investigation-order>
-
-  <!-- Screening -->
-  <h3>Screening</h3>
-  <div class="form-row">
-    <label><input type="checkbox" [(ngModel)]="formData.otherScreening" name="otherScreening"> Other Screening
-      Required</label>
-    <label><input type="checkbox" [(ngModel)]="formData.counsellingImplants" name="counsellingImplants"> Counselling on
-      Implants</label>
-  </div>
-
-  <!-- Vaccination — vaccines given at this visit (immunisation card list) -->
-  <h3>Vaccination</h3>
-  <div class="vacc-list">
-    <div class="vacc-row" *ngFor="let v of vaccinations; let i = index">
-      <label class="vacc-field vacc-field--vaccine">
-        <span>Vaccine</span>
-        <select class="custom-input" [(ngModel)]="v.vaccine" (ngModelChange)="onVaccineChange(v)" [name]="'vaccine' + i">
-          <option value="">Select vaccine</option>
-          <optgroup *ngFor="let g of vaccineGroups" [label]="g.age">
-            <option *ngFor="let name of g.vaccines" [value]="name">{{ name }}</option>
-          </optgroup>
-        </select>
-      </label>
-      <label class="vacc-field vacc-field--age">
-        <span>Age</span>
-        <input class="custom-input" [value]="v.age || '—'" readonly tabindex="-1" />
-      </label>
-      <label class="vacc-field">
-        <span>Due date</span>
-        <input type="date" class="custom-input" [(ngModel)]="v.dueDate" [name]="'vaccineDue' + i" />
-      </label>
-      <label class="vacc-field">
-        <span>Given on</span>
-        <input type="date" class="custom-input" [(ngModel)]="v.givenOn" [name]="'vaccineDate' + i" />
-      </label>
-      <label class="vacc-field">
-        <span>Brand name</span>
-        <input class="custom-input" [(ngModel)]="v.brand" [name]="'vaccineBrand' + i" maxlength="80" />
-      </label>
-      <label class="vacc-field">
-        <span>Batch no.</span>
-        <input class="custom-input" [(ngModel)]="v.batchNo" [name]="'vaccineBatch' + i" maxlength="60" />
-      </label>
-      <label class="vacc-field">
-        <span>Expiry</span>
-        <input type="month" class="custom-input" [(ngModel)]="v.expiry" [name]="'vaccineExpiry' + i" />
-      </label>
-      <label class="vacc-field vacc-field--sign">
-        <span>Signature</span>
-        <input class="custom-input" [value]="v.signedBy || formData?.doctorName || '—'" readonly tabindex="-1" />
-      </label>
-      <button type="button" class="vacc-remove" (click)="removeVaccination(i)" title="Remove">✕</button>
-    </div>
-    <button type="button" class="vacc-add" (click)="addVaccination()">+ Add vaccine</button>
-  </div>
-
-  <!-- Follow-up / Review — last clinical item of the note. Saving with a
-       follow-up also marks the appointment for follow-up (Today's list). -->
-  <h3>Follow-up / Review</h3>
-  <div class="form-row followup-row">
-    <select class="custom-input followup-select" [(ngModel)]="followUpChoice" name="followUpChoice" title="Follow-up / Review">
-      <option value="">No follow-up</option>
-      <option *ngFor="let o of followUpOptions" [value]="o">{{ o }}</option>
-      <option [value]="followUpCustom">Custom…</option>
-    </select>
-    <input *ngIf="followUpChoice === followUpCustom" type="text" class="custom-input followup-custom"
-      [(ngModel)]="followUpCustomText" name="followUpCustomText" maxlength="100"
-      placeholder="e.g. 10 days, 2 weeks, after reports" />
-    <span class="followup-hint" *ngIf="followUpHint">{{ followUpHint }}</span>
-  </div>
-
-  <!-- Staff Details -->
-  <h3>Staff Details</h3>
-  <div class="form-row">
-    <div class="input-container">
-      <input type="text" id="staffName" [(ngModel)]="formData.staffName" name="staffName" required placeholder=" "
-        class="custom-input">
-      <label for="staffName" class="custom-label">Staff Name</label>
-    </div>
-    <div class="input-container">
-      <input type="text" id="staffEmpId" [(ngModel)]="formData.staffEmpId" name="staffEmpId" required placeholder=" "
-        class="custom-input">
-      <label for="staffEmpId" class="custom-label">Emp ID</label>
-    </div>
-  </div>
-
-  <!-- Doctor’s Signature -->
-  <h3>Doctor</h3>
-  <!-- <div class="signature-section">
-      <app-hand-written
-        label="Doctor's Signature"
-        (valueChange)="formData.doctorSign = $event"
-        [initialValue]="formData.doctorSign">
-      </app-hand-written>
-    </div> -->
-
-  <div class="form-row">
-    <div class="input-container">
-      <app-doctor-select [source]="'doctors'" [(ngModel)]="formData.doctorName" name="doctorName" required></app-doctor-select>
-      <label for="doctorName" class="custom-label">Doctor Name</label>
-    </div>
-    <div class="input-container">
-      <input type="text" id="kmcNo" [(ngModel)]="formData.kmcNo" name="kmcNo" required placeholder=" "
-        class="custom-input">
-      <label for="kmcNo" class="custom-label">Medical Registration No.</label>
-    </div>
-  </div>
-
-  <div class="buttons">
-    <button type="submit" [disabled]="isSubmitting" class="save-button">Submit</button>
-    <button type="button" class="print-button" (click)="printAssessment()" [disabled]="printing">
-      <span class="print-spin" *ngIf="printing" aria-hidden="true"></span>
-      {{ printing ? 'Preparing…' : 'Print' }}
-    </button>
+  <!-- Sticky action bar — always visible while scrolling the note -->
+  <div class="buttons opd-actionbar">
+    <span class="opd-chip opd-chip-blue" *ngIf="followUpHint">Follow-up: {{ followUpValue }} {{ followUpHint }}</span>
+    <span class="opd-grow"></span>
+    <!-- Submit keeps the form open (so Print / WhatsApp work right after
+         saving); Close is the way back to the list. -->
+    <button type="button" class="print-button close-btn" (click)="close.emit()">Close</button>
     <!-- Sends the SAVED assessment (the parent rebuilds the PDF from the DB),
          so it stays disabled until the form has been submitted at least once.
          Edits made after that need a Submit before they reach the patient. -->
@@ -453,14 +429,14 @@
       </svg>
       <span>{{ sendingWhatsapp ? 'Sending…' : 'WhatsApp' }}</span>
     </button>
-    <!-- Submit keeps the form open (so Print / WhatsApp work right after
-         saving); this is the way back to the list. -->
-    <button type="button" class="print-button close-btn" (click)="close.emit()">Close</button>
+    <button type="button" class="print-button opd-print" (click)="printAssessment()" [disabled]="printing">
+      <span class="print-spin" *ngIf="printing" aria-hidden="true"></span>
+      {{ printing ? 'Preparing…' : 'Print' }}
+    </button>
+    <button type="submit" [disabled]="isSubmitting" class="save-button">Submit</button>
     <!-- Admission actions removed: the doctor only counsels/assesses here.
          Admission (Refer for Admission) and OT requisitions are raised from the
          Estimation screens, where ward/bed are assigned by NS downstream. -->
   </div>
-
-  <!-- <app-opd-print [data]="formData" #printSection></app-opd-print> -->
 
 </form>

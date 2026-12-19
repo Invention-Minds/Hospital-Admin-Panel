@@ -10,6 +10,7 @@
  */
 
 import { CORNEA_PATHS, FUNDUS_PATHS } from './eye-diagram-paths';
+import { CS, csHeading, csInfoCard, csKeepHeadings, csKeyValue, csSignOff, csTableLayout, csTh, csTitle } from './consultation-pdf-style';
 
 // ─── Spectacle card (Current Power of Glass / Subjective Refraction) ────────
 
@@ -170,11 +171,15 @@ function diagramBlocks(marks: EyeDiagramMark[]): any[] {
         margin: [0, 0, 0, 2],
       };
     });
-    out.push(
-      { text: DIAGRAM_TITLES[diagram], bold: true, margin: [0, 6, 0, 4] },
-      { columns: cols, columnGap: 10, margin: [0, 0, 0, 4] },
-      ...(legend.length ? [{ stack: legend, margin: [0, 0, 0, 8] }] : []),
-    );
+    // Title, both eyes and the colour legend stay on one page.
+    out.push({
+      unbreakable: true,
+      stack: [
+        { text: DIAGRAM_TITLES[diagram], bold: true, color: CS.ink, margin: [0, 6, 0, 4] },
+        { columns: cols, columnGap: 10, margin: [0, 0, 0, 4] },
+        ...(legend.length ? [{ stack: legend, margin: [0, 0, 0, 14] }] : []),
+      ],
+    });
   }
   return out;
 }
@@ -208,13 +213,20 @@ function eomBlocks(eom: EomGrid): any[] {
             [cell(eye, 'downLeft'), cell(eye, 'down'), cell(eye, 'downRight')],
           ],
         },
+        layout: {
+          hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => CS.rule, vLineColor: () => CS.rule,
+          fillColor: (row: number, _n: any, col: number) => (row === 1 && col === 1 ? CS.tealSoft : null),
+        },
       },
     ],
   });
-  return [
-    { text: 'Extraocular Movements (EOM)', bold: true, margin: [0, 6, 0, 4] },
-    { columns: [grid('OD'), grid('OS')], columnGap: 20, margin: [0, 0, 0, 10] },
-  ];
+  return [{
+    unbreakable: true,
+    stack: [
+      { text: 'Extraocular Movements (EOM)', bold: true, color: CS.ink, margin: [0, 6, 0, 4] },
+      { columns: [grid('OD'), grid('OS')], columnGap: 20, margin: [0, 0, 0, 16] },
+    ],
+  }];
 }
 
 // ─── The builder ────────────────────────────────────────────────────────────
@@ -284,21 +296,13 @@ export function buildEyeRecordPdf(input: EyeRecordPdfInput): any[] {
 
   if (input.withHeader) {
     content.push(
-      { text: 'OPHTHALMOLOGY PRESCRIPTION', style: 'subheader', alignment: 'center', margin: [0, 2, 0, 12] },
-      {
-        table: {
-          widths: ['*', '*'],
-          body: [
-            [`Patient: ${get(data.patientName)}`, `PRN: ${get(data.prn)}`],
-            [`Age/Gender: ${get(data.patientAge)} / ${get(data.patientGender)}`, `Date: ${now.toLocaleDateString()}`],
-          ],
-        },
-        layout: 'lightHorizontalLines',
-        margin: [0, 0, 0, 15],
-      },
+      csTitle('OPHTHALMOLOGY PRESCRIPTION', `Date: ${now.getDate()} ${now.toLocaleString('en-GB', { month: 'short' })} ${now.getFullYear()}`),
+      csInfoCard([
+        ['Patient', get(data.patientName)],
+        ['PRN', get(data.prn)],
+        ['Age / Sex', `${get(data.patientAge)} / ${get(data.patientGender)}`],
+      ]),
     );
-  } else {
-    content.push({ text: 'Ophthalmology', style: 'sectionHeader' });
   }
 
   if (data.recordedBy) {
@@ -306,6 +310,7 @@ export function buildEyeRecordPdf(input: EyeRecordPdfInput): any[] {
       text: `Work-up recorded by ${data.recordedBy}${data.verifiedBy ? ` · verified by ${data.verifiedBy}` : ' · NOT VERIFIED by the doctor'}`,
       italics: true,
       fontSize: 9,
+      color: CS.muted,
       margin: [0, 0, 0, 8],
     });
   }
@@ -321,27 +326,41 @@ export function buildEyeRecordPdf(input: EyeRecordPdfInput): any[] {
     });
   }
 
-  const simpleEyeTable = (rows: string[][]) => ({
-    table: { widths: ['*', '*', '*', '*', '*'], body: [['Eye', 'Sph', 'Cyl', 'Axis', 'V/A'], ...rows] },
-    layout: 'lightHorizontalLines',
-    margin: [0, 0, 0, 10],
+  /** Header row + body rows in the shared teal table look. */
+  const grid = (head: string[], rows: string[][], widths: any[]) => ({
+    table: { headerRows: 1, keepWithHeaderRows: 1, widths, body: [head.map((h) => csTh(h)), ...rows] },
+    layout: csTableLayout(1),
+    margin: [0, 0, 0, 16],
   });
+  const simpleEyeTable = (rows: string[][]) => grid(['Eye', 'Sph', 'Cyl', 'Axis', 'V/A'], rows, ['*', '*', '*', '*', '*']);
 
   /** Spectacle-card layout: Right | Left side by side, D.V and N.V rows. */
   const spectacleCard = (title: string, prefix: string, ipdKey: string, typeKey: string, validity: boolean) => {
     const nvR = nearPower(data, prefix, 'R');
     const nvL = nearPower(data, prefix, 'L');
-    const hd = (t: string) => ({ text: t, bold: true, alignment: 'center', fontSize: 9 });
+    const hd = (t: string) => ({ text: t, bold: true, alignment: 'center', fontSize: 8.5, color: CS.teal });
     const c = (t: string) => ({ text: t, alignment: 'center' });
-    const eyeHead = (t: string) => ({ text: t, colSpan: 4, bold: true, alignment: 'center', fillColor: '#eef3f8' });
+    const eyeHead = (t: string) => ({ text: t, colSpan: 4, bold: true, alignment: 'center', color: '#FFFFFF', fontSize: 9 });
     const add = (side: 'R' | 'L') => get(data[`${prefix}AddSph${side}`]);
     const opts = parseGlassOptions(data[typeKey]);
     const glasses = [...opts.selected, ...(opts.other ? [opts.other] : [])];
 
     const block: any[] = [
-      { text: title, style: 'sectionHeader' },
+      csHeading(title),
       {
+        layout: {
+          // Row 0: teal eye headings · row 1: soft-teal SPH/CYL/AXIS/VA · then D.V / N.V
+          fillColor: (row: number, _n: any, col: number) =>
+            row === 0 ? (col === 0 ? null : CS.teal) : row === 1 ? (col === 0 ? null : CS.tealSoft) : row === 3 ? CS.zebra : null,
+          hLineWidth: (i: number) => (i <= 1 ? 0 : 0.5),
+          hLineColor: () => CS.rule,
+          vLineWidth: (i: number) => (i === 5 ? 1 : 0),
+          vLineColor: () => '#FFFFFF',
+          paddingTop: () => 4,
+          paddingBottom: () => 4,
+        },
         table: {
+          headerRows: 2,
           widths: [30, '*', '*', '*', '*', '*', '*', '*', '*'],
           body: [
             ['', eyeHead('RIGHT EYE'), '', '', '', eyeHead('LEFT EYE'), '', '', ''],
@@ -360,30 +379,29 @@ export function buildEyeRecordPdf(input: EyeRecordPdfInput): any[] {
         },
         margin: [0, 0, 0, 6],
       },
-      { text: `ADD: Right ${add('R')} · Left ${add('L')}     IPD: ${get(data[ipdKey])}`, margin: [0, 0, 0, 4] },
+      {
+        text: [
+          { text: 'ADD  ', color: CS.muted, bold: true }, `Right ${add('R')} · Left ${add('L')}`,
+          { text: '      IPD  ', color: CS.muted, bold: true }, get(data[ipdKey]),
+        ],
+        margin: [0, 0, 0, 4],
+      },
     ];
-    if (glasses.length) block.push({ text: `Glasses: ${glasses.join(', ')}`, margin: [0, 0, 0, 4] });
-    if (validity) block.push({ text: 'This prescription is valid for three months.', italics: true, fontSize: 9, margin: [0, 0, 0, 4] });
-    block.push({ text: '', margin: [0, 0, 0, 8] });
-    return block;
+    if (glasses.length) block.push({ text: [{ text: 'Glasses  ', color: CS.muted, bold: true }, glasses.join(', ')], margin: [0, 0, 0, 4] });
+    if (validity) block.push({ text: 'This prescription is valid for three months.', italics: true, fontSize: 9, color: CS.muted, margin: [0, 0, 0, 4] });
+    block.push({ text: '', margin: [0, 0, 0, 14] });
+    // Small card: keep heading, table and ADD / glasses lines on one page.
+    return [{ unbreakable: true, stack: block }];
   };
 
   if (s.va && workupOnPrint) {
     content.push(
-      { text: 'Visual Acuity', style: 'sectionHeader' },
-      {
-        table: {
-          widths: ['*', '*', '*'],
-          body: [
-            ['Type', 'Right', 'Left'],
-            ['Unaided', get(data.uaVr), get(data.uaVl)],
-            ['With Glasses', get(data.glVr), get(data.glVl)],
-            ['Near', get(data.nearVr), get(data.nearVl)],
-          ],
-        },
-        layout: 'lightHorizontalLines',
-        margin: [0, 0, 0, 15],
-      },
+      csHeading('Visual Acuity'),
+      grid(['Type', 'Right', 'Left'], [
+        ['Unaided', get(data.uaVr), get(data.uaVl)],
+        ['With Glasses', get(data.glVr), get(data.glVl)],
+        ['Near', get(data.nearVr), get(data.nearVl)],
+      ], ['*', '*', '*']),
     );
   }
 
@@ -393,12 +411,12 @@ export function buildEyeRecordPdf(input: EyeRecordPdfInput): any[] {
 
   if (s.ar && workupOnPrint) {
     content.push(
-      { text: 'Auto Refraction (AR) — Before Dilation', style: 'sectionHeader' },
+      csHeading('Auto Refraction (AR) — Before Dilation'),
       simpleEyeTable([
         ['Right', get(data.arSphR), get(data.arCylR), get(data.arAxisR), get(data.arVAR)],
         ['Left', get(data.arSphL), get(data.arCylL), get(data.arAxisL), get(data.arVAL)],
       ]),
-      { text: `AR IPD: ${get(data.arIPD)}`, margin: [0, 0, 0, 15] },
+      { text: [{ text: 'AR IPD  ', color: CS.muted, bold: true }, get(data.arIPD)], margin: [0, 0, 0, 16] },
     );
     const hasDilated = [
       data.arDilSphR, data.arDilCylR, data.arDilAxisR, data.arDilVAR,
@@ -406,12 +424,12 @@ export function buildEyeRecordPdf(input: EyeRecordPdfInput): any[] {
     ].some((v) => v !== null && v !== undefined && v !== '');
     if (hasDilated) {
       content.push(
-        { text: 'Auto Refraction (AR) — After Dilation', style: 'sectionHeader' },
+        csHeading('Auto Refraction (AR) — After Dilation'),
         simpleEyeTable([
           ['Right', get(data.arDilSphR), get(data.arDilCylR), get(data.arDilAxisR), get(data.arDilVAR)],
           ['Left', get(data.arDilSphL), get(data.arDilCylL), get(data.arDilAxisL), get(data.arDilVAL)],
         ]),
-        { text: `AR IPD: ${get(data.arDilIPD)}`, margin: [0, 0, 0, 15] },
+        { text: [{ text: 'AR IPD  ', color: CS.muted, bold: true }, get(data.arDilIPD)], margin: [0, 0, 0, 16] },
       );
     }
   }
@@ -421,75 +439,46 @@ export function buildEyeRecordPdf(input: EyeRecordPdfInput): any[] {
   }
 
   if (s.iop && workupOnPrint) {
-    content.push(
-      { text: 'IOP / NCT', style: 'sectionHeader' },
-      {
-        table: { widths: ['*', '*'], body: [['Right', get(data.iopR)], ['Left', get(data.iopL)]] },
-        layout: 'lightHorizontalLines',
-        margin: [0, 0, 0, 15],
-      },
-    );
+    content.push(csHeading('IOP / NCT'), csKeyValue([['Right', get(data.iopR)], ['Left', get(data.iopL)]], 80));
   }
 
   if (s.drops && drops.length) {
     content.push(
-      { text: 'Drops Instilled in OPD', style: 'sectionHeader' },
-      {
-        table: {
-          widths: ['auto', '*', 'auto', 'auto', 'auto', 'auto', '*'],
-          body: [
-            ['Time', 'Drug', 'Eye', 'Drops', 'Purpose', 'Given by', 'Remarks'],
-            ...drops.map((d) => [
-              new Date(d.instilledAt).toLocaleTimeString(),
-              d.drugName,
-              d.eye,
-              String(d.dropCount),
-              d.purpose || '-',
-              d.instilledBy || '-',
-              d.remarks || '-',
-            ]),
-          ],
-        },
-        layout: 'lightHorizontalLines',
-        margin: [0, 0, 0, 15],
-      },
+      csHeading('Drops Instilled in OPD'),
+      grid(['Time', 'Drug', 'Eye', 'Drops', 'Purpose', 'Given by', 'Remarks'], drops.map((d) => [
+        new Date(d.instilledAt).toLocaleTimeString(),
+        d.drugName,
+        d.eye,
+        String(d.dropCount),
+        d.purpose || '-',
+        d.instilledBy || '-',
+        d.remarks || '-',
+      ]), ['auto', '*', 'auto', 'auto', 'auto', 'auto', '*']),
     );
   }
 
   if (s.exam) {
     content.push(
-      { text: 'Eye Examination', style: 'sectionHeader' },
-      {
-        table: {
-          widths: ['*', '*', '*'],
-          body: [
-            ['Field', 'Right', 'Left'],
-            ['Eyelids & Adnexa', get(data.eyelidsR), get(data.eyelidsL)],
-            ['EOM', get(data.eomR), get(data.eomL)],
-            ['Cornea', get(data.corneaR), get(data.corneaL)],
-            ['Anterior Chamber', get(data.anteriorChR), get(data.anteriorChL)],
-            ['Conjunctiva', get(data.conjunctivaR), get(data.conjunctivaL)],
-            ['Sclera', get(data.scleraR), get(data.scleraL)],
-            ['Iris', get(data.irisR), get(data.irisL)],
-            ['Pupil', get(data.pupilR), get(data.pupilL)],
-            ['Lens', get(data.lensR), get(data.lensL)],
-            ['Fundus', get(data.fundusR), get(data.fundusL)],
-          ],
-        },
-        layout: 'lightHorizontalLines',
-        margin: [0, 0, 0, 15],
-      },
+      csHeading('Eye Examination'),
+      grid(['Field', 'Right', 'Left'], [
+        ['Eyelids & Adnexa', get(data.eyelidsR), get(data.eyelidsL)],
+        ['EOM', get(data.eomR), get(data.eomL)],
+        ['Cornea', get(data.corneaR), get(data.corneaL)],
+        ['Anterior Chamber', get(data.anteriorChR), get(data.anteriorChL)],
+        ['Conjunctiva', get(data.conjunctivaR), get(data.conjunctivaL)],
+        ['Sclera', get(data.scleraR), get(data.scleraL)],
+        ['Iris', get(data.irisR), get(data.irisL)],
+        ['Pupil', get(data.pupilR), get(data.pupilL)],
+        ['Lens', get(data.lensR), get(data.lensL)],
+        ['Fundus', get(data.fundusR), get(data.fundusL)],
+      ], ['*', '*', '*']),
     );
   }
 
   if (s.pupil) {
     content.push(
-      { text: 'Pupillary Reaction', style: 'sectionHeader' },
-      {
-        table: { widths: ['*', '*'], body: [['Right', get(data.pupilReactionR)], ['Left', get(data.pupilReactionL)]] },
-        layout: 'lightHorizontalLines',
-        margin: [0, 0, 0, 15],
-      },
+      csHeading('Pupillary Reaction'),
+      csKeyValue([['Right', get(data.pupilReactionR)], ['Left', get(data.pupilReactionL)]], 80),
     );
   }
 
@@ -497,48 +486,41 @@ export function buildEyeRecordPdf(input: EyeRecordPdfInput): any[] {
     const drawn = diagramBlocks(marks);
     const eomOut = eom && eomHasValues(eom) ? eomBlocks(eom) : [];
     if (drawn.length || eomOut.length) {
-      content.push({ text: 'Diagrams', style: 'sectionHeader' }, ...drawn, ...eomOut);
+      content.push(csHeading('Diagrams'), ...drawn, ...eomOut);
     }
   }
 
   if (s.diagnosis && (diagList.length || diagText.length)) {
     content.push(
-      { text: 'Diagnosis', style: 'sectionHeader' },
+      csHeading('Diagnosis'),
       {
         ul: [
           ...diagList.map((d: any) => `${d.code} - ${d.label}`),
           ...diagText,
         ],
-        margin: [0, 0, 0, 10],
+        markerColor: CS.teal,
+        margin: [0, 0, 0, 16],
       },
     );
   }
 
   if (s.plan) {
     content.push(
-      { text: 'Advice', style: 'sectionHeader' },
+      csHeading('Advice'),
       { text: get(data.advice), margin: [0, 0, 0, 8] },
-      { text: 'Review After', style: 'sectionHeader' },
+      csHeading('Review After'),
       { text: get(data.reviewAfter), margin: [0, 0, 0, 10] },
     );
   }
 
   if (data.doctor?.signBase64) {
-    content.push({
-      margin: [0, 30, 0, 0],
-      columns: [
-        { text: '' },
-        {
-          width: 200,
-          stack: [
-            { image: data.doctor.signBase64, width: 120, alignment: 'right' },
-            { text: data.doctor.name || '', alignment: 'right', bold: true, margin: [0, 5, 0, 0] },
-            { text: 'Consultant Ophthalmologist', alignment: 'right', fontSize: 10 },
-          ],
-        },
-      ],
-    });
+    content.push(csSignOff({
+      signature: data.doctor.signBase64,
+      doctorName: data.doctor.name || '',
+      role: 'Consultant Ophthalmologist',
+    }));
   }
 
-  return content;
+  // Standalone print: same body size / colour as the visit summary.
+  return input.withHeader ? [{ fontSize: 10, color: CS.ink, stack: csKeepHeadings(content) }] : content;
 }

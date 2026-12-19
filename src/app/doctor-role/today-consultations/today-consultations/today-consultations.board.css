@@ -202,3 +202,30 @@
 .estimation-modal .estimation-suggestions {
   border: 1px solid #e2e8f0; border-radius: 10px; box-shadow: 0 10px 24px rgba(15, 23, 42, .12); background: #fff;
 }
+
+/* ── Cross Consultation: dropdowns fill the popup at the same width ── */
+.overlay .input-type-container { align-items: stretch; margin: 6px 0 10px; }
+.overlay .custom-dropdown { width: 100%; }
+.overlay .custom-dropdown select { width: 100%; max-width: none; }
+.overlay > .modal-content { width: min(520px, 94vw); }
+
+/* ── Estimation: side panel on the right, full height. Header and Save/Close
+   stay put; only the form scrolls, so nothing runs off the edge. ── */
+.est-drawer { display: block; }
+.est-drawer > .modal-content {
+  position: fixed; top: 0; right: 0; bottom: 0; left: auto; transform: none; margin: 0;
+  width: min(560px, 100vw); height: 100dvh; max-height: none; border-radius: 18px 0 0 18px;
+  display: flex; flex-direction: column; padding: 0; overflow: hidden;
+  animation: est-slide .22s ease-out;
+}
+@keyframes est-slide { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.est-drawer .modal-header { padding: 18px 22px 0; flex-shrink: 0; }
+.est-drawer hr { margin: 14px 0 0; }
+.est-drawer .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px 22px 20px; }
+.est-drawer .modal-footer { position: static; margin: 0; padding: 14px 22px; border-radius: 0; flex-shrink: 0; }
+/* Fields: no old 200px minimums, so three stay fields share one row */
+.est-drawer .input-container { min-width: 0; margin-top: 22px; }
+.est-drawer .stay-container { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.est-drawer .stay-container .input-container { flex: none; }
+.est-drawer .custom-input { width: 100%; box-sizing: border-box; }
+@media (prefers-reduced-motion: reduce) { .est-drawer > .modal-content { animation: none; } }

@@ -12,6 +12,7 @@ import {
   nearPower,
   parseGlassOptions,
 } from '../../shared/pdf/eye-record-pdf';
+import { CS_STYLES } from '../../shared/pdf/consultation-pdf-style';
 type DiagramType = 'eye' | 'cornea' | 'fundus' | 'vf' | 'eom' | 'gonio';
 interface DiagramColorGroup {
   color: string;
@@ -1181,10 +1182,8 @@ export class OphthamologyTemplateComponent {
       pageMargins: brand.pageMargins,
       footer: brand.footer,
       content,
-      styles: {
-        subheader: { fontSize: 13, bold: true },
-        sectionHeader: { fontSize: 12, bold: true, margin: [0, 10, 0, 4] }
-      }
+      // Same look as the Consultation Summary (shared/pdf/consultation-pdf-style).
+      styles: CS_STYLES,
     };
 
     pdfMake.createPdf(docDefinition).open();

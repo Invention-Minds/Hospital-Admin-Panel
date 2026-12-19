@@ -18,24 +18,59 @@ import { PAGE_FOOTER_STYLE } from './jmrh-letterhead';
 import {
   VACCINATION_PRINT_COLUMNS, VaccinationEntry, followUpPrintText, parseVaccinations, vaccinationPrintRows,
 } from '../opd/followup-vaccination';
+import {
+  CS, CS_CLOSING_NOTE, CS_HEADING_PART, CS_STYLES, csKeepHeadings, csChips, csHeading, csInfoCard, csKeyValue, csSignOff, csTableLayout, csTh, csTitle,
+} from './consultation-pdf-style';
 
 /** Vaccination section as a table with the immunisation card's columns; nothing when empty. */
 function vaccinationTable(entries: VaccinationEntry[]): any[] {
   if (!entries.length) return [];
   return [
-    { text: "Vaccination:", style: "sectionHeader" },
+    csHeading("Vaccination"),
     {
       table: {
         headerRows: 1,
+        keepWithHeaderRows: 1,
         widths: ["auto", "*", "auto", "auto", "auto", "auto", "auto"],
         body: [
-          VACCINATION_PRINT_COLUMNS.map((c) => ({ text: c, bold: true, fontSize: 9 })),
+          VACCINATION_PRINT_COLUMNS.map((c) => csTh(c)),
           ...vaccinationPrintRows(entries).map((r) => r.map((c) => ({ text: c, fontSize: 9 }))),
         ],
       },
-      margin: [0, 0, 0, 16],
+      layout: csTableLayout(),
+      margin: [0, 0, 0, 14],
     },
   ];
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** '2026-12-19' → '19 Dec 2026'; anything else is printed as given. */
+function fmtVisitDate(v?: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
+  return m ? `${+m[3]} ${MONTHS[+m[2] - 1]} ${m[1]}` : String(v || '');
+}
+
+/** Pain score as four bands in one row; the chosen band is filled teal. */
+function painBands(selected?: string): any {
+  const bands: [string, string][] = [['0', 'No hurt'], ['1-3', 'Mild'], ['4-7', 'Moderate'], ['8-10', 'Severe']];
+  return {
+    table: {
+      widths: ['*', '*', '*', '*'],
+      body: [bands.map(([k, label]) => {
+        const on = selected === k;
+        return {
+          text: [{ text: `${k}  `, bold: true }, { text: on ? `${label} (selected)` : label }],
+          alignment: 'center', fontSize: 9.5,
+          color: on ? '#FFFFFF' : CS.ink, fillColor: on ? CS.teal : null,
+        };
+      })],
+    },
+    layout: {
+      hLineWidth: () => 0.6, vLineWidth: () => 0.6, hLineColor: () => CS.rule, vLineColor: () => CS.rule,
+      paddingTop: () => 5, paddingBottom: () => 5,
+    },
+    margin: [0, 0, 0, 10],
+  };
 }
 
 /** Assessment fields, in the `formData` shape the OPD form already uses. */
@@ -98,11 +133,7 @@ export interface OpdAssessmentPdfInput {
 }
 
 /** Styles the blocks below reference. Callers spread this into docDefinition. */
-export const OPD_ASSESSMENT_PDF_STYLES = {
-  header: { fontSize: 16, bold: true },
-  subheader: { fontSize: 14, bold: true },
-  sectionHeader: { fontSize: 12, bold: true, margin: [0, 10, 0, 5] },
-};
+export const OPD_ASSESSMENT_PDF_STYLES = CS_STYLES;
 
 /**
  * pdfMake `pageBreakBefore` for these documents: never leave a section heading
@@ -116,103 +147,59 @@ export function keepHeadingsWithContent(
 ): boolean {
   const isHeading = currentNode?.style === 'sectionHeader' || currentNode?.style === 'section';
   if (!isHeading) return false;
-  // The page footer is reported among the page's nodes — it isn't content.
-  const contentAfter = followingNodesOnPage.filter((n) => n?.style !== PAGE_FOOTER_STYLE);
+  // The page footer is reported among the page's nodes — it isn't content —
+  // and neither are the heading's own inner cells (csHeading is a small table).
+  const contentAfter = followingNodesOnPage.filter((n) => n?.style !== PAGE_FOOTER_STYLE && n?.style !== CS_HEADING_PART);
   return contentAfter.length === 0 && nodesOnNextPage.length > 0;
 }
 
 export function buildOpdAssessmentContent(input: OpdAssessmentPdfInput): any[] {
   const { d, noteSection } = input;
 
-  return [
+  const vitals = csChips([
+    ['HR', d.hr], ['RR', d.rr], ['Pulse', d.pulse], ['BP', d.bp], ['Temp', d.temp], ['SpO₂', d.spo2],
+    ['Ht', d.height], ['Wt', d.weight],
+  ]);
+  const visitLine = ['Visit date: ' + (fmtVisitDate(d.date) || '—'), d.assessmentTime].filter(Boolean).join(' · ');
+
+  // Same look as the server "Consultation Summary" (consultation-pdf-style.ts).
+  // Wrapped in one stack so the body text size / colour apply everywhere.
+  return [{ fontSize: 10, color: CS.ink, stack: csKeepHeadings([
     // Hospital header is supplied by the letterhead background.
-    { text: "OPD INITIAL ASSESSMENT", style: "subheader", alignment: "center", margin: [0, 0, 0, 20] },
+    csTitle("CONSULTATION SUMMARY", visitLine),
 
-    // Patient Info
-    {
-      table: {
-        widths: ["*", "*", "*"],
-        body: [
-          [
-            { text: `Name: ${d.patientName || "-"}` },
-            { text: `Age/Sex: ${d.age || "-"} / ${d.gender || "-"}` },
-            { text: `UHID: ${d.uhid || "-"}` }
-          ],
-          [
-            { text: `Ht: ${d.height || "-"}` },
-            { text: `Wt: ${d.weight || "-"}` },
-            { text: `Date: ${d.date || "-"}` }
-          ],
-          [
-            { text: `Consultant: ${d.consultant || "-"}` },
-            { text: `Department: ${d.department || "-"}` },
-            { text: `Assessment Time: ${d.assessmentTime || "-"}` }
-          ]
-        ]
-      },
-      margin: [0, 0, 0, 20]
-    },
+    // Patient card
+    csInfoCard([
+      ['Patient', d.patientName || ''],
+      ['PRN', d.uhid || ''],
+      ['Age / Sex', [d.age, d.gender].filter((v) => v && String(v).trim()).join(' / ')],
+      ['Consultant', d.consultant || d.doctorName || ''],
+      ['Department', d.department || ''],
+      ['Visit', 'Out-patient (OPD)'],
+    ]),
 
-    // Vitals
-    { text: "Vitals:", style: "sectionHeader" },
-    {
-      columns: [
-        { text: `HR: ${d.hr || "-"}` },
-        { text: `RR: ${d.rr || "-"}` },
-        { text: `Pulse: ${d.pulse || "-"}` },
-        { text: `BP: ${d.bp || "-"}` },
-        { text: `Temp: ${d.temp || "-"}` },
-        { text: `SPO2: ${d.spo2 || "-"}` }
-      ],
-      margin: [0, 0, 0, 20]
-    },
+    // Vitals as chips (blank readings are left out)
+    ...(vitals ? [csHeading("Vitals"), vitals] : []),
 
     // Nutrition
-    { text: "Nutritional Assessment:", style: "sectionHeader" },
-    {
-      table: {
-        widths: ["*", "*", "*", "*"],
-        body: [
-          [
-            { text: `Oral: ${d.dietType || "-"}` },
-            { text: `Enteral: ${d.enteralFeed || "-"}` },
-            { text: `NPO: ${d.npo ? "Yes" : "No"}` },
-            { text: `Allergies: ${d.allergies || "None"}` }
-          ]
-        ]
-      },
-      margin: [0, 0, 0, 20]
-    },
+    csHeading("Nutritional Assessment"),
+    csKeyValue([
+      ['Oral diet', d.dietType || ''],
+      ['Enteral feed', d.enteralFeed || ''],
+      ['NPO', d.npo ? 'Yes' : 'No'],
+      ['Allergies', d.allergies || 'None'],
+    ], 90),
 
-    // Pain Score (legend with the selected band marked)
-    { text: "Pain Score:", style: "sectionHeader" },
-    {
-      table: {
-        widths: ["auto", "*"],
-        body: [
-          ["0", d.painScore === "0" ? "No hurt - Selected" : "No hurt"],
-          ["1-3", d.painScore === "1-3" ? "Mild - Selected" : "Mild"],
-          ["4-7", d.painScore === "4-7" ? "Moderate - Selected" : "Moderate"],
-          ["8-10", d.painScore === "8-10" ? "Severe - Selected" : "Severe"]
-        ]
-      },
-      margin: [0, 0, 0, 20]
-    },
+    // Pain Score (all bands, the selected one highlighted)
+    csHeading("Pain Score"),
+    painBands(d.painScore),
 
     // Screening
-    { text: "Screening:", style: "sectionHeader" },
-    {
-      table: {
-        widths: ["*", "*"],
-        body: [
-          [
-            { text: `Requirement for any other screening: ${d.otherScreening ? "Yes" : "No"}` },
-            { text: `Counselling on implants: ${d.counsellingImplants ? "Yes" : "No"}` }
-          ]
-        ]
-      },
-      margin: [0, 0, 0, 20]
-    },
+    csHeading("Screening"),
+    csKeyValue([
+      ['Requirement for any other screening', d.otherScreening ? 'Yes' : 'No'],
+      ['Counselling on implants', d.counsellingImplants ? 'Yes' : 'No'],
+    ], 200),
 
     // Department-specific templated fields — the doctor's own template.
     ...(input.templatedBlocks ?? []),
@@ -239,48 +226,37 @@ export function buildOpdAssessmentContent(input: OpdAssessmentPdfInput): any[] {
     ...vaccinationTable(parseVaccinations(d.vaccinations)),
     ...input.noteSection("Follow-up / Review:", followUpPrintText(d.followUp, d.date)),
 
-    // Staff
-    { text: "Staff:", style: "sectionHeader" },
-    { text: `Name: ${d.staffName || "-"}, Emp ID: ${d.staffEmpId || "-"}`, margin: [0, 0, 0, 20] },
-
-    // Doctor
-    { text: "Doctor:", style: "sectionHeader" },
-    { text: `Name: ${d.doctorName || "-"}, Medical Reg. No: ${d.kmcNo || "-"}` },
-    d.doctorSign ? { image: d.doctorSign, width: 200, margin: [0, 10, 0, 0] } : {}
-  ];
+    // Closing note + staff on the left, doctor's signature block on the right
+    csSignOff({
+      note: CS_CLOSING_NOTE,
+      recordedBy: d.staffName || d.staffEmpId
+        ? `Recorded by ${d.staffName || '—'}${d.staffEmpId ? ` (Emp ID ${d.staffEmpId})` : ''}`
+        : undefined,
+      signature: d.doctorSign || undefined,
+      doctorName: d.doctorName || '—',
+      role: `Consultant${d.department ? ` · ${d.department}` : ''}`,
+      regNo: d.kmcNo || undefined,
+    }),
+  ]) }];
 }
 
 /** Shared pdfMake table layout: shaded header row, light grid, padding. */
-export const OPD_PDF_GRID_LAYOUT: any = {
-  fillColor: (rowIndex: number) => (rowIndex === 0 ? '#eef3fa' : null),
-  hLineColor: () => '#d6dce5',
-  vLineColor: () => '#d6dce5',
-  hLineWidth: () => 0.7,
-  vLineWidth: () => 0.7,
-  paddingTop: () => 4,
-  paddingBottom: () => 4,
-  paddingLeft: () => 6,
-  paddingRight: () => 6,
-};
+export const OPD_PDF_GRID_LAYOUT: any = csTableLayout(1);
 
 /** Prescription drug rows — identical table for both printouts. */
 export function buildPrescriptionBlocks(tablets: any[]): any[] {
   if (!tablets || !tablets.length) return [];
   return [
-    { text: 'Prescription:', style: 'sectionHeader' },
+    csHeading('Medicines prescribed'),
     {
       table: {
+        headerRows: 1,
+        keepWithHeaderRows: 1,
         widths: ['*', 'auto', 'auto', 'auto', '*'],
         body: [
-          [
-            { text: 'Drug', bold: true },
-            { text: 'Frequency', bold: true },
-            { text: 'Duration', bold: true },
-            { text: 'Qty', bold: true },
-            { text: 'Instructions', bold: true },
-          ],
+          [csTh('Medicine'), csTh('Frequency'), csTh('Duration'), csTh('Qty'), csTh('Instructions')],
           ...tablets.map((t: any) => [
-            { text: [t.brandName, t.genericName].filter(Boolean).join(' / ') || '-' },
+            { text: [t.brandName, t.genericName].filter(Boolean).join(' / ') || '-', bold: true },
             { text: t.frequency || '-' },
             { text: t.duration || '-' },
             { text: t.quantity || '-' },
@@ -308,16 +284,18 @@ export function buildInvestigationBlocks(inv: {
   const radNames = inv?.radiologyNames ?? [];
   if (!labGroups.length && !radNames.length) return [];
 
-  const content: any[] = [{ text: 'Investigation Orders:', style: 'sectionHeader' }];
+  const content: any[] = [csHeading('Investigations')];
 
   if (labGroups.length) {
     content.push({
       table: {
+        headerRows: 1,
+        keepWithHeaderRows: 1,
         widths: ['auto', '*'],
         body: [
-          [{ text: 'Category', bold: true }, { text: 'Tests', bold: true }],
+          [csTh('Category'), csTh('Tests')],
           ...labGroups.map((g) => [
-            { text: g.department, bold: true, color: '#44546a' },
+            { text: g.department, bold: true, color: CS.muted },
             { text: g.tests.join(', ') },
           ]),
         ],
@@ -363,9 +341,9 @@ export function plainNoteSection(label: string, value: any): any[] {
   if (blank) return [];
   const isImage = typeof value === 'string' && value.startsWith('data:image');
   return [
-    { text: label, style: 'sectionHeader' },
+    csHeading(label),
     isImage
-      ? { image: value, width: 400, margin: [0, 5, 0, 15] }
-      : { text: String(value), margin: [0, 5, 0, 15] },
+      ? { image: value, width: 400, margin: [0, 2, 0, 12] }
+      : { text: String(value), lineHeight: 1.2, margin: [0, 0, 0, 10] },
   ];
 }

@@ -22,6 +22,7 @@ import {
   buildPrescriptionBlocks,
   plainNoteSection,
 } from './opd-assessment-pdf';
+import { csHeading, csKeyValue } from './consultation-pdf-style';
 import { buildEyeRecordPdf, EyeDropLike, savedWorkupOnPrint } from './eye-record-pdf';
 
 type Row = { label: string; value: string };
@@ -198,14 +199,11 @@ export function eyeRecordPdfBlocks(eyeRecord: any, drops: EyeDropLike[] = []): a
 export function templatedPdfBlocks(assessment: any): any[] {
   const blocks: any[] = [];
   for (const group of assessmentTemplatedGroups(assessment)) {
-    if (group.group) {
-      blocks.push({ text: group.group, style: 'sectionHeader' });
-    }
-    for (const row of group.rows) {
-      blocks.push({ text: `${row.label}: ${row.value}`, margin: [0, 0, 0, 4] });
-    }
+    if (!group.rows.length) continue;
+    if (group.group) blocks.push(csHeading(group.group));
+    blocks.push(csKeyValue(group.rows.map((r) => [r.label, r.value] as [string, string]), 160));
   }
-  return blocks.length ? [...blocks, { text: '', margin: [0, 0, 0, 10] }] : [];
+  return blocks;
 }
 
 /**

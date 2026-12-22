@@ -16,15 +16,18 @@ import type * as echarts from 'echarts';
 import { loadECharts } from '../../shared/charts/echarts-tracker';
 import {
   DashboardService,
+  ManagementDetailMetric,
+  ManagementDetails,
   ManagementSummary,
 } from '../services/dashboard.service';
 import { DonutSlice } from '../widgets/donut-chart/donut-chart.component';
 import { BarListItem } from '../widgets/bar-list-card/bar-list-card.component';
 
 /**
- * Hospital-wide dashboard for admin / manager personas. Big-picture KPIs +
- * trend chart + dept revenue mix + flow funnel + doctor leaderboard + alerts.
- * Auto-refresh every 60s.
+ * Hospital-wide dashboard for Management (and super admins; the API refuses
+ * everyone else). Pick a day with the calendar; click a tile to see the
+ * patients behind its number. No money: billing lives in the HMIS.
+ * Auto-refresh every 60s while today is selected.
  */
 @Component({
   selector: 'app-management-dashboard',
@@ -41,7 +44,6 @@ export class ManagementDashboardComponent implements OnInit, AfterViewInit, OnDe
   greeting = '';
   todayLabel = '';
 
-  revenueDonutSlices: DonutSlice[] = [];
   doctorLeaderboardItems: BarListItem[] = [];
 
   // New cards
@@ -50,10 +52,25 @@ export class ManagementDashboardComponent implements OnInit, AfterViewInit, OnDe
   losBarItems: BarListItem[] = [];
   ageBandMax = 0;
 
-  @ViewChild('revTrendChart', { static: false }) revTrendChartEl?: ElementRef<HTMLDivElement>;
   @ViewChild('admDisChart', { static: false }) admDisChartEl?: ElementRef<HTMLDivElement>;
-  private revTrendChart: echarts.ECharts | null = null;
   private admDisChart: echarts.ECharts | null = null;
+
+  /** The day on show. */
+  selectedDate: Date = new Date();
+  readonly maxDate = new Date();
+  readonly minDate = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 365);
+    return d;
+  })();
+
+  /** Tile drill-down. */
+  detailOpen = false;
+  detailLoading = false;
+  detailError = '';
+  detail?: ManagementDetails;
+  detailFilter = '';
+  detailWard: string | null = null;
 
   private trendChart: echarts.ECharts | null = null;
   private funnelChart: echarts.ECharts | null = null;
@@ -71,10 +88,13 @@ export class ManagementDashboardComponent implements OnInit, AfterViewInit, OnDe
 
   ngOnInit(): void {
     if (!this.isBrowser) return;
-    this.todayLabel = this.formatLongDate(new Date());
+    this.todayLabel = this.formatLongDate(this.selectedDate);
     this.greeting = this.getGreeting();
     this.fetchSummary();
-    this.refreshSub = interval(60_000).subscribe(() => this.fetchSummary(true));
+    // Live numbers only change for today; a past day stays as it was.
+    this.refreshSub = interval(60_000).subscribe(() => {
+      if (this.isToday) this.fetchSummary(true);
+    });
   }
 
   ngAfterViewInit(): void {}
@@ -83,11 +103,9 @@ export class ManagementDashboardComponent implements OnInit, AfterViewInit, OnDe
     this.refreshSub?.unsubscribe();
     this.trendChart?.dispose();
     this.funnelChart?.dispose();
-    this.revTrendChart?.dispose();
     this.admDisChart?.dispose();
     this.trendChart = null;
     this.funnelChart = null;
-    this.revTrendChart = null;
     this.admDisChart = null;
   }
 
@@ -95,12 +113,82 @@ export class ManagementDashboardComponent implements OnInit, AfterViewInit, OnDe
     this.fetchSummary();
   }
 
-  formatINR(n: number): string {
-    if (n === 0) return '₹0';
-    if (n >= 10000000) return `₹${(n / 10000000).toFixed(2)}Cr`;
-    if (n >= 100000) return `₹${(n / 100000).toFixed(2)}L`;
-    if (n >= 1000) return `₹${(n / 1000).toFixed(1)}K`;
-    return `₹${Math.round(n)}`;
+  get isToday(): boolean {
+    return this.ymd(this.selectedDate) === this.ymd(new Date());
+  }
+
+  get isYesterday(): boolean {
+    const y = new Date();
+    y.setDate(y.getDate() - 1);
+    return this.ymd(this.selectedDate) === this.ymd(y);
+  }
+
+  /** "today", "yesterday" or "on 12 Dec" — for card titles. */
+  get dayWord(): string {
+    if (this.isToday) return 'today';
+    if (this.isYesterday) return 'yesterday';
+    return 'on ' + this.shortDate(this.ymd(this.selectedDate));
+  }
+
+  pickToday(): void {
+    this.setDate(new Date());
+  }
+
+  pickYesterday(): void {
+    const d = new Date();
+    d.setDate(d.getDate() - 1);
+    this.setDate(d);
+  }
+
+  onDateSelect(d: Date): void {
+    this.setDate(d);
+  }
+
+  private setDate(d: Date): void {
+    if (!d) return;
+    this.selectedDate = d;
+    this.todayLabel = this.formatLongDate(d);
+    this.fetchSummary();
+  }
+
+  openDetail(metric: ManagementDetailMetric): void {
+    this.detailOpen = true;
+    this.detailLoading = true;
+    this.detailError = '';
+    this.detail = undefined;
+    this.detailFilter = '';
+    this.detailWard = null;
+    this.dashboardService.getManagementDetails(metric, this.ymd(this.selectedDate)).subscribe({
+      next: (d) => {
+        this.detail = d;
+        this.detailLoading = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        this.detailError = err?.error?.error || 'Unable to load this list right now.';
+        this.detailLoading = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  pickWard(ward: string | null): void {
+    this.detailWard = this.detailWard === ward ? null : ward;
+  }
+
+  /** Rows after the ward chip and the search box. */
+  get detailRows(): Array<Record<string, string | number | null>> {
+    if (!this.detail) return [];
+    const q = this.detailFilter.trim().toLowerCase();
+    return this.detail.rows.filter(
+      (r) =>
+        (!this.detailWard || r['ward'] === this.detailWard) &&
+        (!q || Object.values(r).some((v) => v != null && String(v).toLowerCase().includes(q))),
+    );
+  }
+
+  cell(v: string | number | null | undefined): string | number {
+    return v === null || v === undefined || v === '' ? '—' : v;
   }
 
   openAlert(link: string | null): void {
@@ -110,13 +198,9 @@ export class ManagementDashboardComponent implements OnInit, AfterViewInit, OnDe
   private fetchSummary(silent = false): void {
     if (!silent) this.isLoading = true;
     this.errorMsg = '';
-    this.dashboardService.getManagementSummary().subscribe({
+    this.dashboardService.getManagementSummary(this.ymd(this.selectedDate)).subscribe({
       next: (data) => {
         this.summary = data;
-        this.revenueDonutSlices = data.departmentRevenueMix.map((d) => ({
-          name: d.name,
-          value: d.value,
-        }));
         this.doctorLeaderboardItems = data.doctorLeaderboard.map((d) => ({
           label: 'Dr. ' + d.doctorName,
           count: d.count,
@@ -158,14 +242,15 @@ export class ManagementDashboardComponent implements OnInit, AfterViewInit, OnDe
         setTimeout(() => {
           this.renderTrend();
           this.renderFunnel();
-          this.renderRevTrend();
           this.renderAdmDis();
         }, 0);
       },
       error: (err) => {
         console.error('[ManagementDashboard] fetch failed:', err);
         this.errorMsg =
-          err?.error?.error || 'Unable to load the dashboard right now.';
+          err?.status === 403
+            ? 'This dashboard is for Management. Ask your administrator if you need access.'
+            : err?.error?.error || 'Unable to load the dashboard right now.';
         this.isLoading = false;
       },
     });
@@ -280,58 +365,6 @@ export class ManagementDashboardComponent implements OnInit, AfterViewInit, OnDe
     return this.summary?.hospitalDemographics?.ageBands || [];
   }
 
-  private async renderRevTrend(): Promise<void> {
-    if (!this.isBrowser || !this.summary) return;
-    const el = this.revTrendChartEl?.nativeElement;
-    if (!el) return;
-    const lib = await loadECharts();
-    if (this.revTrendChart) this.revTrendChart.dispose();
-    this.revTrendChart = lib.init(el);
-    const dates = this.summary.revenueTrend30d.map((d) => this.shortDate(d.date));
-    const values = this.summary.revenueTrend30d.map((d) => Math.round(d.amount));
-    this.revTrendChart.setOption({
-      grid: { left: 56, right: 16, top: 24, bottom: 36 },
-      tooltip: {
-        trigger: 'axis',
-        formatter: (params: any) => {
-          const p = Array.isArray(params) ? params[0] : params;
-          return `${p.axisValue}<br/><b>${this.formatINR(p.value)}</b>`;
-        },
-      },
-      xAxis: {
-        type: 'category',
-        data: dates,
-        boundaryGap: false,
-        axisLabel: { color: '#64748b', fontSize: 10 },
-        axisLine: { lineStyle: { color: '#e2e8f0' } },
-      },
-      yAxis: {
-        type: 'value',
-        axisLabel: {
-          color: '#64748b',
-          fontSize: 10,
-          formatter: (v: number) => this.formatINR(v),
-        },
-        splitLine: { lineStyle: { color: '#f1f5f9' } },
-      },
-      series: [
-        {
-          type: 'line',
-          smooth: true,
-          symbol: 'none',
-          data: values,
-          lineStyle: { color: '#10b981', width: 2 },
-          areaStyle: {
-            color: new lib.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(16, 185, 129, 0.30)' },
-              { offset: 1, color: 'rgba(16, 185, 129, 0.02)' },
-            ]),
-          },
-        },
-      ],
-    });
-  }
-
   private async renderAdmDis(): Promise<void> {
     if (!this.isBrowser || !this.summary) return;
     const el = this.admDisChartEl?.nativeElement;
@@ -376,6 +409,11 @@ export class ManagementDashboardComponent implements OnInit, AfterViewInit, OnDe
         },
       ],
     });
+  }
+
+  private ymd(d: Date): string {
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
 
   private shortDate(ymd: string): string {

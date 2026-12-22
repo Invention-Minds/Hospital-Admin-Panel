@@ -17,9 +17,9 @@ type DashboardView =
  *
  * Detection rules (most specific first):
  *  - role=doctor → doctor dashboard
- *  - role=admin + (adminType=Manager or Senior Manager) → management
- *  - role=admin + adminType=IP Billing Manager → legacy (already has /estimation home)
- *  - role=admin (other) → management (best fit)
+ *  - role=admin + adminType=Management → management (the API only serves
+ *    Management and super admins; super admins open /dashboard/management)
+ *  - role=admin (other, incl. IP Billing Manager) → legacy
  *  - role=sub_admin + subAdminType=Nursing Superintendent → nursing superintendent
  *  - role=sub_admin + subAdminType=Nurse (or legacy nurse subtypes) → bedside nurse
  *  - role=sub_admin + subAdminType in (Front Desk, Tele Caller) OR isReceptionist=true → front desk
@@ -59,12 +59,9 @@ export class DashboardDispatcherComponent implements OnInit {
     }
 
     if (role === 'admin') {
-      // IP Billing Manager has its own home (/estimation), leave legacy here.
-      if (adminType === 'ip billing manager') {
-        this.targetView = 'legacy';
-        return;
-      }
-      this.targetView = 'management';
+      // The management dashboard is for Management only (the API refuses other
+      // admins); everyone else keeps the general overview.
+      this.targetView = adminType === 'management' ? 'management' : 'legacy';
       return;
     }
 

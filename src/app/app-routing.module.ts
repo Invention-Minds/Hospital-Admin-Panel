@@ -71,6 +71,7 @@ import { MyOpdTemplatesComponent } from './doctor-role/my-opd-templates/my-opd-t
 import { CaseStudiesComponent } from './doctor-role/case-studies/case-studies.component';
 import { CaseStudyDetailComponent } from './doctor-role/case-studies/case-study-detail.component';
 import { ResearchAccessComponent } from './doctor-role/case-studies/research-access.component';
+import { ApprovalsComponent } from './doctor-role/approvals/approvals.component';
 import { OptometryQueueComponent } from './optometry/optometry-queue/optometry-queue.component';
 import { MlcCasesComponent } from './mlc/mlc-cases.component';
 import { MlcRegisterComponent } from './mlc/mlc-register/mlc-register.component';
@@ -348,6 +349,8 @@ const routes: Routes = [
   // Phase 9.21 — doctor self-service manager for their own OPD templates.
   { path: 'my-opd-templates', component: MyOpdTemplatesComponent, canActivate:[authGuard] },
   // Research case studies — access is enforced by the API (research doctor / committee / admin).
+  // Doctor approvals — medicines nurses entered on the doctor's behalf (API scopes to the caller's doctor profile).
+  { path: 'approvals', component: ApprovalsComponent, canActivate:[authGuard] },
   { path: 'case-studies', component: CaseStudiesComponent, canActivate:[authGuard] },
   { path: 'case-studies/access', component: ResearchAccessComponent, canActivate:[authGuard] },
   { path: 'case-studies/:id', component: CaseStudyDetailComponent, canActivate:[authGuard] },

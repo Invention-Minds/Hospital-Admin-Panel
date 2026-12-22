@@ -1,0 +1,74 @@
+<div class="ap-page">
+  <header class="ap-head">
+    <div>
+      <h1>Approvals</h1>
+      <p class="ap-sub">Medicines nurses entered for you. They are already in effect — approve to sign, or reject to stop them.</p>
+    </div>
+    <div class="ap-tabs" role="tablist">
+      <button type="button" role="tab" [class.active]="tab === 'pending'" [attr.aria-selected]="tab === 'pending'" (click)="setTab('pending')">Waiting</button>
+      <button type="button" role="tab" [class.active]="tab === 'decided'" [attr.aria-selected]="tab === 'decided'" (click)="setTab('decided')">Done (7 days)</button>
+    </div>
+  </header>
+
+  <div class="ap-error" *ngIf="error">{{ error }}</div>
+
+  <div class="ap-loading" *ngIf="loading"><i class="pi pi-spin pi-spinner"></i> Loading…</div>
+
+  <ng-container *ngIf="!loading">
+    <div class="ap-bar" *ngIf="tab === 'pending' && rows.length">
+      <label class="ap-check">
+        <input type="checkbox" [checked]="allSelected" (change)="toggleAll()" /> Select all
+      </label>
+      <span class="ap-count">{{ rows.length }} waiting<ng-container *ngIf="overdueCount"> · <b class="ap-overdue-text">{{ overdueCount }} over 24 hours</b></ng-container></span>
+      <button type="button" class="ap-btn primary" [disabled]="!selected.size || busy" (click)="approveSelected()">
+        Approve {{ selected.size || '' }} selected
+      </button>
+    </div>
+
+    <div class="ap-empty" *ngIf="!rows.length && !error">
+      <i class="pi pi-check-circle"></i>
+      <p>{{ tab === 'pending' ? 'Nothing waiting for you.' : 'Nothing decided in the last 7 days.' }}</p>
+    </div>
+
+    <article class="ap-card" *ngFor="let r of rows" [class.overdue]="r.overdue">
+      <input *ngIf="tab === 'pending'" type="checkbox" class="ap-row-check" [checked]="selected.has(r.id)" (change)="toggle(r.id)" [attr.aria-label]="'Select ' + r.drug" />
+      <div class="ap-main">
+        <div class="ap-line1">
+          <span class="ap-chip" [attr.data-setting]="r.setting">{{ where(r) }}</span>
+          <b>{{ r.patientLabel || 'Patient' }}</b>
+          <span class="ap-overdue" *ngIf="r.overdue">Over 24 hours</span>
+          <span class="ap-status" *ngIf="tab === 'decided'" [attr.data-status]="r.status">{{ r.status === 'approved' ? 'Approved' : 'Rejected' }}</span>
+        </div>
+        <div class="ap-drug">
+          {{ r.drug }} · {{ r.dose }} · {{ r.route }}<ng-container *ngIf="r.frequency"> · {{ r.frequency }}</ng-container><ng-container *ngIf="r.duration"> · {{ r.duration }}</ng-container>
+        </div>
+        <div class="ap-instr" *ngIf="r.instructions">{{ r.instructions }}</div>
+        <div class="ap-meta">
+          Entered by {{ r.enteredBy }} · {{ r.enteredAt | date: 'd MMM, h:mm a' }}
+          <ng-container *ngIf="r.decidedAt"> · {{ r.status === 'approved' ? 'approved' : 'rejected' }} {{ r.decidedAt | date: 'd MMM, h:mm a' }}</ng-container>
+        </div>
+        <div class="ap-reason" *ngIf="r.rejectReason">Reason: {{ r.rejectReason }}</div>
+      </div>
+      <div class="ap-actions" *ngIf="tab === 'pending'">
+        <button type="button" class="ap-btn primary" [disabled]="busy" (click)="approve(r)">Approve</button>
+        <button type="button" class="ap-btn danger" [disabled]="busy" (click)="openReject(r)">Reject</button>
+      </div>
+    </article>
+  </ng-container>
+</div>
+
+<div class="ap-modal-backdrop" *ngIf="rejecting" (click)="rejecting = null">
+  <div class="ap-modal" role="dialog" aria-modal="true" aria-labelledby="ap-reject-title" (click)="$event.stopPropagation()">
+    <h2 id="ap-reject-title">Reject {{ rejecting.drug }}?</h2>
+    <p class="ap-sub">
+      {{ rejecting.setting === 'ipd' ? 'It will be stopped on the MAR' : 'It will be marked rejected on the ER record' }}, and {{ rejecting.enteredBy }} will be told.
+    </p>
+    <label for="ap-reason">Reason</label>
+    <textarea id="ap-reason" rows="3" [(ngModel)]="rejectReason" placeholder="e.g. Wrong dose — give 500 mg instead"></textarea>
+    <div class="ap-error" *ngIf="rejectError">{{ rejectError }}</div>
+    <div class="ap-modal-actions">
+      <button type="button" class="ap-btn" (click)="rejecting = null">Cancel</button>
+      <button type="button" class="ap-btn danger" [disabled]="busy" (click)="confirmReject()">Reject</button>
+    </div>
+  </div>
+</div>

@@ -4,6 +4,7 @@ import { filter } from 'rxjs/operators';
 import { SettingsComponent } from "../settings/settings/settings.component";
 import { AppointmentConfirmService } from '../services/appointment-confirm.service';
 import { ResearchCaseService } from '../services/research-case.service';
+import { NurseOrderService } from '../services/nurse-order.service';
 import { isQualityViewer, isQualityEditor, isInfectionControlEditor, canOpenFeedback, isFeedbackViewer } from '../quality/quality-access';
 
 @Component({
@@ -21,7 +22,9 @@ export class SidebarComponent implements OnInit {
   // openSetting: boolean = false;
   /** Research case studies link — research doctors, committee members, admins. */
   showCaseStudies = false;
-  constructor(private appointmentService: AppointmentConfirmService, private router: Router, private researchCases: ResearchCaseService) {}
+  /** Doctors: medicines nurses entered for them, waiting for approval. */
+  approvalsPending = 0;
+  constructor(private appointmentService: AppointmentConfirmService, private router: Router, private researchCases: ResearchCaseService, private nurseOrders: NurseOrderService) {}
 
   // ── Accordion state ───────────────────────────────────────────────────
   // Only one section is expanded at a time (strict accordion). expandedGroup
@@ -167,6 +170,9 @@ export class SidebarComponent implements OnInit {
       this.isIpdNurse = localStorage.getItem('isIpdNurse') === 'true';
       if (this.role) {
         this.researchCases.me().subscribe((m) => (this.showCaseStudies = m.isResearchDoctor || m.isCommittee || m.isAdmin));
+      }
+      if (this.role === 'doctor') {
+        this.nurseOrders.count().subscribe({ next: (c) => (this.approvalsPending = c.pending), error: () => (this.approvalsPending = 0) });
       }
 
     console.log("User types:", this.type);

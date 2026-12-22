@@ -16,6 +16,34 @@
     <span class="opd-chip opd-chip-red" *ngIf="formData?.allergies">⚠ Allergy: {{ formData.allergies }}</span>
   </div>
 
+  <!-- Scanned written note — uploaded from the doctor's DocMinds app. View only here. -->
+  <div class="opd-scans" *ngIf="scanPages.length">
+    <div class="opd-scans-head">
+      <span class="opd-scans-t">Written note (scanned)</span>
+      <span class="opd-scans-sub">{{ scanPages.length }} page{{ scanPages.length === 1 ? '' : 's' }} · scanned from the DocMinds app · view only</span>
+    </div>
+    <div class="opd-scans-row">
+      <button type="button" class="opd-scan-tile" *ngFor="let p of scanPages; let i = index" (click)="openScan(i)" [attr.aria-label]="'Open page ' + (i + 1)">
+        <img *ngIf="p.thumbUrl; else scanLoading" [src]="p.thumbUrl" alt="Page {{ i + 1 }} of the written OPD note" />
+        <ng-template #scanLoading><span class="opd-scan-wait">Loading…</span></ng-template>
+        <span class="opd-scan-no">{{ i + 1 }}</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="opd-scan-view" *ngIf="scanView" (click)="closeScan()" role="dialog" aria-label="Scanned page">
+    <div class="opd-scan-bar" (click)="$event.stopPropagation()">
+      <span>Page {{ scanView.index + 1 }} of {{ scanPages.length }}</span>
+      <span class="opd-scan-actions">
+        <button type="button" (click)="stepScan(-1)" [disabled]="scanView.index === 0">‹ Previous</button>
+        <button type="button" (click)="stepScan(1)" [disabled]="scanView.index === scanPages.length - 1">Next ›</button>
+        <button type="button" (click)="closeScan()">Close ✕</button>
+      </span>
+    </div>
+    <img *ngIf="scanView.url; else bigLoading" class="opd-scan-big" [src]="scanView.url" alt="Page {{ scanView.index + 1 }} of the written OPD note" (click)="$event.stopPropagation()" />
+    <ng-template #bigLoading><span class="opd-scan-wait light">Loading page…</span></ng-template>
+  </div>
+
   <div class="opd-layout">
     <!-- Section menu -->
     <nav class="opd-nav" aria-label="OPD note sections">

@@ -30,6 +30,19 @@ export class OpdAssessmentsService {
     );
   }
 
+  /** Scanned pages of the handwritten OPD note (uploaded from the doctor's app). Read-only here. */
+  getScannedPages(appointmentId: number): Observable<{ data: { id: string; bytes: number; uploadedAt: string }[] }> {
+    return this.http.get<{ data: { id: string; bytes: number; uploadedAt: string }[] }>(`${this.apiUrl}/visit/${appointmentId}/scans`);
+  }
+
+  /** One scanned page as an image blob (sent with the login, so no public link). */
+  getScannedPage(appointmentId: number, pageId: string, thumb = false): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/visit/${appointmentId}/scans/${encodeURIComponent(pageId)}`, {
+      params: thumb ? { size: 'thumb' } : {},
+      responseType: 'blob',
+    });
+  }
+
   getAssessmentByAppointmentId(appointmentId: number): Observable<any> {
     return this.http.get(`${this.apiUrl}/by-appointment/${appointmentId}`);
   }

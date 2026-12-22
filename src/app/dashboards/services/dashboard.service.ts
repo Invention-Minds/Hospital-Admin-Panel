@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { environment } from '../../../environment/environment';
 
 export interface DoctorDashboardKpis {
@@ -225,8 +225,6 @@ export interface ManagementSummary {
   date: string;
   footfallToday: { total: number; opd: number; ipd: number; er: number; dayCare: number };
   bedOccupancy: { total: number; occupied: number; percent: number | null };
-  revenue: { today: number; mtd: number };
-  departmentRevenueMix: Array<{ name: string; value: number }>;
   discharges: { completed: number; pending: number };
   otUtilization: {
     scheduledCases: number;
@@ -252,8 +250,21 @@ export interface ManagementSummary {
     gender: Array<{ name: string; value: number }>;
     ageBands: Array<{ band: string; count: number }>;
   };
-  revenueTrend30d: Array<{ date: string; amount: number }>;
   erTriageToday: Array<{ category: string; count: number }>;
+}
+
+export type ManagementDetailMetric = 'footfall' | 'beds' | 'discharges' | 'ot' | 'er';
+export interface ManagementDetails {
+  metric: ManagementDetailMetric;
+  date: string;
+  title: string;
+  /** Beds and active emergencies are live; they ignore the chosen date. */
+  asOfNow: boolean;
+  columns: Array<{ key: string; label: string }>;
+  rows: Array<Record<string, string | number | null>>;
+  total: number;
+  truncated: boolean;
+  wards?: Array<{ ward: string; occupied: number; total: number; percent: number }>;
 }
 
 // ─── Front Desk dashboard DTOs ───────────────────────────────────────────
@@ -480,6 +491,14 @@ export class DashboardService {
     return this.http.get<ManagementSummary>(`${this.apiUrl}/management/summary`, {
       params,
     });
+  }
+
+  getManagementDetails(metric: ManagementDetailMetric, date?: string): Observable<ManagementDetails> {
+    let params = new HttpParams().set('metric', metric);
+    if (date) params = params.set('date', date);
+    return this.http
+      .get<{ data: ManagementDetails }>(`${this.apiUrl}/management/details`, { params })
+      .pipe(map((r) => r.data));
   }
 
   getFrontDeskSummary(date?: string): Observable<FrontDeskSummary> {

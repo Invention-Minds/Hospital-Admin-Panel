@@ -1,4 +1,5 @@
 <div class="mgmt-dashboard" *ngIf="!isLoading; else loadingTpl">
+  <div class="error-banner" *ngIf="errorMsg && !summary">{{ errorMsg }}</div>
   <ng-container *ngIf="summary as s">
     <header class="dash-header">
       <div>
@@ -9,7 +10,21 @@
         </h1>
         <div class="today-label">{{ todayLabel }}</div>
       </div>
-      <div>
+      <div class="date-controls">
+        <button type="button" class="day-btn" [class.active]="isToday" (click)="pickToday()">Today</button>
+        <button type="button" class="day-btn" [class.active]="isYesterday" (click)="pickYesterday()">Yesterday</button>
+        <p-calendar
+          [(ngModel)]="selectedDate"
+          (onSelect)="onDateSelect($event)"
+          [maxDate]="maxDate"
+          [minDate]="minDate"
+          [showIcon]="true"
+          [readonlyInput]="true"
+          dateFormat="dd M yy"
+          appendTo="body"
+          inputId="mgmt-date"
+          ariaLabel="Pick a day">
+        </p-calendar>
         <button class="refresh-btn" (click)="refresh()" title="Refresh">
           <i class="pi pi-refresh"></i>
           <span>Refresh</span>
@@ -18,57 +33,81 @@
     </header>
 
     <div class="error-banner" *ngIf="errorMsg">{{ errorMsg }}</div>
+    <div class="past-note" *ngIf="!isToday">
+      Showing {{ todayLabel }}. Bed occupancy and active emergencies (open cases from the last 24 hours) are always as of now.
+    </div>
 
     <!-- ─── KPI strip ──────────────────────────────────────────────── -->
     <section class="kpi-strip">
       <app-kpi-tile
+        class="tile-link"
+        role="button"
+        tabindex="0"
+        (click)="openDetail('footfall')"
+        (keydown.enter)="openDetail('footfall')"
         icon="pi pi-users"
-        label="Footfall today"
+        [label]="isToday ? 'Footfall today' : 'Footfall'"
         [value]="s.footfallToday.total"
         subLabel="OPD"
         [subValue]="s.footfallToday.opd"
         accent="blue"
-        tooltip="OPD + IPD + ER + Day Care">
+        tooltip="OPD + IPD + ER + Day Care. Click to see the patients.">
       </app-kpi-tile>
       <app-kpi-tile
+        class="tile-link"
+        role="button"
+        tabindex="0"
+        (click)="openDetail('beds')"
+        (keydown.enter)="openDetail('beds')"
         icon="pi pi-home"
         label="Bed occupancy"
         [value]="s.bedOccupancy.percent !== null ? (s.bedOccupancy.percent + '%') : '—'"
         subLabel="Beds"
         [subValue]="s.bedOccupancy.occupied + ' / ' + s.bedOccupancy.total"
-        [accent]="(s.bedOccupancy.percent || 0) > 90 ? 'red' : 'violet'">
+        [accent]="(s.bedOccupancy.percent || 0) > 90 ? 'red' : 'violet'"
+        tooltip="As of now. Click to see occupied beds by ward.">
       </app-kpi-tile>
       <app-kpi-tile
-        icon="pi pi-wallet"
-        label="Revenue today"
-        [value]="formatINR(s.revenue.today)"
-        subLabel="MTD"
-        [subValue]="formatINR(s.revenue.mtd)"
-        accent="green">
-      </app-kpi-tile>
-      <app-kpi-tile
+        class="tile-link"
+        role="button"
+        tabindex="0"
+        (click)="openDetail('discharges')"
+        (keydown.enter)="openDetail('discharges')"
         icon="pi pi-sign-out"
-        label="Discharges today"
+        [label]="isToday ? 'Discharges today' : 'Discharges'"
         [value]="s.discharges.completed"
         subLabel="Pending"
         [subValue]="s.discharges.pending"
-        [accent]="s.discharges.pending > 0 ? 'amber' : 'slate'">
+        [accent]="s.discharges.pending > 0 ? 'amber' : 'slate'"
+        tooltip="Click to see the discharges.">
       </app-kpi-tile>
       <app-kpi-tile
+        class="tile-link"
+        role="button"
+        tabindex="0"
+        (click)="openDetail('ot')"
+        (keydown.enter)="openDetail('ot')"
         icon="pi pi-heart"
         label="OT utilization"
         [value]="s.otUtilization.utilizationPercent !== null ? (s.otUtilization.utilizationPercent + '%') : '—'"
         subLabel="Cases"
         [subValue]="s.otUtilization.scheduledCases"
-        accent="slate">
+        accent="slate"
+        tooltip="Click to see the OT cases.">
       </app-kpi-tile>
       <app-kpi-tile
+        class="tile-link"
+        role="button"
+        tabindex="0"
+        (click)="openDetail('er')"
+        (keydown.enter)="openDetail('er')"
         icon="pi pi-exclamation-circle"
         label="Active emergencies"
         [value]="s.activeEmergencies.total"
         subLabel="Red triage"
         [subValue]="s.activeEmergencies.red"
-        [accent]="s.activeEmergencies.red > 0 ? 'red' : 'amber'">
+        [accent]="s.activeEmergencies.red > 0 ? 'red' : 'amber'"
+        tooltip="Open cases that arrived in the last 24 hours. Click to see them.">
       </app-kpi-tile>
     </section>
 
@@ -124,7 +163,7 @@
       </aside>
     </div>
 
-    <!-- ─── Admissions vs Discharges + Revenue trend ──────────────── -->
+    <!-- ─── Admissions vs Discharges + Doctor leaderboard ─────────── -->
     <div class="extra-row">
       <section class="card">
         <header class="card-header">
@@ -136,15 +175,15 @@
         <div #admDisChart class="chart-mid"></div>
       </section>
 
-      <section class="card">
-        <header class="card-header">
-          <div>
-            <h2>Revenue trend (30d)</h2>
-            <p class="card-sub">Daily total revenue across departments</p>
-          </div>
-        </header>
-        <div #revTrendChart class="chart-mid"></div>
-      </section>
+      <app-bar-list-card
+        [title]="'Doctor leaderboard — ' + dayWord"
+        [subTitle]="'Most patients consulted ' + dayWord"
+        accentIcon="pi pi-star"
+        [items]="doctorLeaderboardItems"
+        [emptyText]="'No consultations completed ' + (isToday ? 'yet today' : dayWord) + '.'"
+        emptyIcon="pi pi-star"
+        unitLabel="patients">
+      </app-bar-list-card>
     </div>
 
     <!-- ─── Demographics + LOS + ER triage ─────────────────────────── -->
@@ -188,8 +227,8 @@
       <section class="card">
         <header class="card-header">
           <div>
-            <h2>ER triage — today</h2>
-            <p class="card-sub">Live triage distribution</p>
+            <h2>ER triage — {{ dayWord }}</h2>
+            <p class="card-sub">Cases by triage category</p>
           </div>
         </header>
         <div class="donut-wrap" *ngIf="erTriageSlices.length; else noEr">
@@ -198,44 +237,74 @@
         <ng-template #noEr>
           <div class="empty-state empty-state-sm">
             <i class="pi pi-check-circle"></i>
-            <p>No ER cases today.</p>
+            <p>No ER cases {{ dayWord }}.</p>
           </div>
         </ng-template>
       </section>
     </div>
 
-    <!-- ─── Lower row: revenue donut | leaderboard ─────────────────── -->
-    <div class="lower-row">
-      <section class="card">
-        <header class="card-header">
-          <div>
-            <h2>Department revenue mix (today)</h2>
-            <p class="card-sub">Where today's revenue came from</p>
-          </div>
-        </header>
-        <div class="donut-wrap" *ngIf="revenueDonutSlices.length; else noRev">
-          <app-donut-chart [slices]="revenueDonutSlices" [showLegend]="true"></app-donut-chart>
-        </div>
-        <ng-template #noRev>
-          <div class="empty-state empty-state-sm">
-            <i class="pi pi-chart-pie"></i>
-            <p>No revenue rollup data for today yet.</p>
-          </div>
-        </ng-template>
-      </section>
-
-      <app-bar-list-card
-        title="Doctor leaderboard — today"
-        subTitle="Most patients consulted today"
-        accentIcon="pi pi-star"
-        [items]="doctorLeaderboardItems"
-        emptyText="No consultations completed yet today."
-        emptyIcon="pi pi-star"
-        unitLabel="patients">
-      </app-bar-list-card>
-    </div>
   </ng-container>
 </div>
+
+<!-- ─── Tile drill-down ──────────────────────────────────────────── -->
+<p-dialog
+  [(visible)]="detailOpen"
+  [modal]="true"
+  [dismissableMask]="true"
+  [draggable]="false"
+  [style]="{ width: 'min(1100px, 96vw)' }"
+  [header]="detail ? detail.title + (detail.asOfNow ? ' — as of now' : ' — ' + todayLabel) : 'Loading…'"
+  appendTo="body">
+  <div class="detail-loading" *ngIf="detailLoading">
+    <i class="pi pi-spin pi-spinner"></i> Loading…
+  </div>
+  <div class="error-banner" *ngIf="detailError">{{ detailError }}</div>
+  <ng-container *ngIf="detail && !detailLoading">
+    <div class="ward-chips" *ngIf="detail.wards?.length">
+      <button
+        type="button"
+        class="ward-chip"
+        *ngFor="let w of detail.wards"
+        [class.active]="detailWard === w.ward"
+        [attr.data-full]="w.percent >= 95 ? 'yes' : null"
+        (click)="pickWard(w.ward)">
+        {{ w.ward }} <b>{{ w.occupied }}/{{ w.total }}</b> · {{ w.percent }}%
+      </button>
+    </div>
+    <div class="detail-toolbar">
+      <span class="p-input-icon-left">
+        <i class="pi pi-search"></i>
+        <input pInputText type="text" [(ngModel)]="detailFilter" placeholder="Search patient, PRN, doctor…" aria-label="Search the list" />
+      </span>
+      <span class="detail-count">
+        {{ detailRows.length }} of {{ detail.total }}
+        <ng-container *ngIf="detail.truncated"> · first {{ detail.rows.length }} shown</ng-container>
+      </span>
+    </div>
+    <p-table
+      [value]="detailRows"
+      [columns]="detail.columns"
+      [paginator]="detailRows.length > 25"
+      [rows]="25"
+      [scrollable]="true"
+      scrollHeight="55vh"
+      styleClass="p-datatable-sm p-datatable-striped">
+      <ng-template pTemplate="header" let-columns>
+        <tr>
+          <th *ngFor="let c of columns" [pSortableColumn]="c.key">{{ c.label }} <p-sortIcon [field]="c.key"></p-sortIcon></th>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="body" let-row let-columns="columns">
+        <tr>
+          <td *ngFor="let c of columns">{{ cell(row[c.key]) }}</td>
+        </tr>
+      </ng-template>
+      <ng-template pTemplate="emptymessage" let-columns>
+        <tr><td [attr.colspan]="columns.length" class="detail-empty">Nothing to show.</td></tr>
+      </ng-template>
+    </p-table>
+  </ng-container>
+</p-dialog>
 
 <ng-template #loadingTpl>
   <div class="loading-state">

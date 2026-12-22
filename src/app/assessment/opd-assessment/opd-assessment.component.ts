@@ -64,6 +64,7 @@ export class OpdAssessmentComponent {
   }
 
   ngOnDestroy() {
+    this.releaseScans();
     this.stopWatchingSections?.();
     if (typeof window !== 'undefined') window.removeEventListener('resize', this.onWindowResize);
   }
@@ -517,7 +518,67 @@ export class OpdAssessmentComponent {
   //     }
   //   });
   // }
+// ── Scanned written note (uploaded from the doctor's app; view only here) ──
+scanPages: { id: string; uploadedAt: string; thumbUrl: string | null }[] = [];
+scanView: { index: number; url: string | null } | null = null;
+private scanUrls: string[] = [];
+
+private releaseScans(): void {
+  this.scanUrls.forEach((u) => URL.revokeObjectURL(u));
+  this.scanUrls = [];
+  this.scanPages = [];
+  this.scanView = null;
+}
+
+loadScans(appointmentId: number): void {
+  this.releaseScans();
+  this.opdService.getScannedPages(appointmentId).subscribe({
+    next: (r) => {
+      this.scanPages = (r?.data ?? []).map((p) => ({ id: p.id, uploadedAt: p.uploadedAt, thumbUrl: null }));
+      this.scanPages.forEach((p) =>
+        this.opdService.getScannedPage(appointmentId, p.id, true).subscribe({
+          next: (blob) => {
+            const url = URL.createObjectURL(blob);
+            this.scanUrls.push(url);
+            p.thumbUrl = url;
+          },
+          error: () => { /* the tile shows "Couldn't load" */ },
+        }),
+      );
+    },
+    // Not a doctor, or an older server without scans: just don't show the section.
+    error: () => { this.scanPages = []; },
+  });
+}
+
+openScan(index: number): void {
+  if (!this.appointmentId || !this.scanPages[index]) return;
+  this.scanView = { index, url: null };
+  this.opdService.getScannedPage(this.appointmentId, this.scanPages[index].id).subscribe({
+    next: (blob) => {
+      const url = URL.createObjectURL(blob);
+      this.scanUrls.push(url);
+      if (this.scanView?.index === index) this.scanView = { index, url };
+    },
+    error: () => {
+      this.scanView = null;
+      this.messageService.add({ severity: 'error', summary: 'Scanned note', detail: "Couldn't load the page." });
+    },
+  });
+}
+
+stepScan(delta: number): void {
+  if (!this.scanView) return;
+  const next = this.scanView.index + delta;
+  if (next >= 0 && next < this.scanPages.length) this.openScan(next);
+}
+
+closeScan(): void {
+  this.scanView = null;
+}
+
 loadAssessment(appointmentId: number) {
+  this.loadScans(appointmentId);
   this.opdService.getAssessmentByAppointmentId(appointmentId).subscribe({
     next: (data) => {
       if (data) {

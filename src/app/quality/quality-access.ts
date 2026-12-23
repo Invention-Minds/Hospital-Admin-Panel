@@ -60,6 +60,12 @@ export function isNursingSuperintendent(): boolean {
 
 export const PATIENT_RELATIONS = 'Patient Relations';
 export const FRONT_DESK = 'Front Desk';
+/**
+ * Sub-admin login for a department head with no other module (Housekeeping,
+ * Biomedical, MRD, HR…). Menu: Incidents, Complaints, Audits. What they may do
+ * there comes from their unit seat (HOD / deputy / executive), not this type.
+ */
+export const DEPARTMENT_HEAD = 'Department Head';
 
 /** May see every complaint and act on it (status, assign, resolve, bulk, SLA sweep). */
 export function isComplaintHandler(): boolean {

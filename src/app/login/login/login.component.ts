@@ -251,6 +251,10 @@ export class LoginComponent implements OnInit {
           else if(response.user.subAdminType === 'Patient Relations'){
             this.router.navigate(['/complaints'])
           }
+          else if(response.user.subAdminType === 'Department Head'){
+            // Quality-only login (Incidents / Complaints / Audits).
+            this.router.navigate(['/incidents'])
+          }
           else if(response.user.subAdminType === 'Research Committee'){
             this.router.navigate(['/case-studies'])
           }

@@ -5,7 +5,7 @@ import { SettingsComponent } from "../settings/settings/settings.component";
 import { AppointmentConfirmService } from '../services/appointment-confirm.service';
 import { ResearchCaseService } from '../services/research-case.service';
 import { NurseOrderService } from '../services/nurse-order.service';
-import { isQualityViewer, isQualityEditor, isInfectionControlEditor, canOpenFeedback, isFeedbackViewer } from '../quality/quality-access';
+import { isQualityViewer, isQualityEditor, isInfectionControlEditor, canOpenFeedback, isFeedbackViewer, DEPARTMENT_HEAD } from '../quality/quality-access';
 
 @Component({
   selector: 'app-sidebar',
@@ -300,6 +300,19 @@ isErNurse(): boolean {
 isNotErNurse(): boolean {
   return !this.isErNurse();
 }
+// Department Head (unit HOD / deputy / executive of a non-clinical department,
+// e.g. Housekeeping). Quality work only: Incidents, Complaints, Audits — the
+// unit seat on Quality → Units decides what they can do there.
+get isDepartmentHead(): boolean {
+  return this.role === 'sub_admin' && this.subAdminType === DEPARTMENT_HEAD;
+}
+isNotDepartmentHead(): boolean {
+  return !this.isDepartmentHead;
+}
+/** Audits menu: Quality viewers, plus Department Heads for their unit's audits. */
+get showAuditsLink(): boolean {
+  return this.isQualityViewer || this.isDepartmentHead;
+}
 
 /** Doctor Updates menu: booking desks (Tele Caller, Front Desk) and admins. */
 canSeeDoctorUpdates(): boolean {
@@ -324,7 +337,7 @@ get showOpdSection(): boolean {
   return ['super_admin', 'admin', 'doctor'].includes(this.role)
     || (this.role === 'sub_admin' && this.isNotEstimator() && this.isNotRadiology()
         && this.isNotLab() && this.isNotOT() && this.isNotTherapist() && this.isNotTVController()
-        && this.isNotDischargeCoordinator() && this.isNotErNurse());
+        && this.isNotDischargeCoordinator() && this.isNotErNurse() && this.isNotDepartmentHead());
 }
 
 get showInvestigationsSection(): boolean {
@@ -336,7 +349,7 @@ get showInvestigationsSection(): boolean {
         && this.isNotEstimator() && this.isNotIpBillingManager() && this.isNotRadiology()
         && this.isNotMHC() && !this.isMukund() && this.isNotLab() && this.isNotNursing()
         && this.isNotOT() && this.isNotTherapist() && this.isNotTVController()
-        && this.isNotDischargeCoordinator() && this.isNotErNurse());
+        && this.isNotDischargeCoordinator() && this.isNotErNurse() && this.isNotDepartmentHead());
 }
 
 get showEmergencySection(): boolean {

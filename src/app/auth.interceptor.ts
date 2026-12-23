@@ -48,7 +48,11 @@ export class AuthInterceptor implements HttpInterceptor {
           // Redirect to the maintenance page
           this.router.navigate(['/maintenance']);
         }
-        if (error.status === 403) {
+        // The API sends a bare 403 ("Forbidden") when the session is gone, and a
+        // 403 with a JSON { message | error } when the user is signed in but not
+        // allowed this action. Only the first means "log out"; the second is
+        // passed to the page so it can show the reason.
+        if (error.status === 403 && !this.isPermissionDenial(error)) {
           console.warn('403 error encountered. Redirecting to login page...');
           
           // Redirect to the login page
@@ -66,6 +70,13 @@ export class AuthInterceptor implements HttpInterceptor {
 
     // // Pass the cloned request instead of the original request to the next handle
     // return next.handle(authReq);
+  }
+
+  /** A signed-in user refused one action: the body explains why. */
+  private isPermissionDenial(error: HttpErrorResponse): boolean {
+    const body = error.error;
+    if (!body || typeof body !== 'object' || body instanceof Blob) return false;
+    return typeof body.message === 'string' || typeof body.error === 'string';
   }
 }
 

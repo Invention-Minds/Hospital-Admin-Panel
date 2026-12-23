@@ -11,7 +11,8 @@ import {
 /**
  * Quality → Units & Escalation.
  *   Units: the hospital's functional departments (separate from doctor
- *   specialties), each with an HOD + deputy. One person may head several.
+ *   specialties), each with an HOD + deputy and any number of executives.
+ *   One person may serve several units.
  *   Mapping: which specialties / legacy department text / IPD wards route to
  *   a unit, so auto-raised incidents and complaints land on the right HOD.
  *   Escalation matrix: per module × severity, who is alerted when a case is
@@ -23,6 +24,7 @@ interface LadderRow { hours: number; targets: string[]; extra: string[]; label: 
 
 const TARGET_OPTIONS: Array<{ token: string; label: string }> = [
   { token: 'hod', label: 'Unit HOD + deputy' },
+  { token: 'unit_executive', label: 'Unit executives' },
   { token: 'quality_manager', label: 'Quality Manager' },
   { token: 'patient_relations', label: 'Patient Relations' },
   { token: 'admin_type:Medical Superintendent', label: 'Medical Superintendent' },
@@ -134,6 +136,26 @@ export class QualityUnitsComponent implements OnInit {
     this.svc.update(u.id, patch).subscribe({
       next: () => { this.flash(`Saved ${u.name}`); this.reloadUnits(); },
       error: (e) => { this.fail(e, `Failed to save ${u.name}`); this.reloadUnits(); },
+    });
+  }
+
+  // ── Unit executives ────────────────────────────────────────────────────
+  /** Already on the unit (HOD, deputy or executive) — greyed out in the "add" picker. */
+  isOnUnit(u: HospitalUnit, userId: number): boolean {
+    return u.hodUserId === userId || u.deputyUserId === userId || !!u.executives?.some((e) => e.userId === userId);
+  }
+  addExecutive(u: HospitalUnit, userId: number | null, picker: HTMLSelectElement): void {
+    picker.value = '';
+    if (!userId || this.isOnUnit(u, userId)) return;
+    this.saveExecutives(u, [...(u.executives ?? []).map((e) => e.userId), userId]);
+  }
+  removeExecutive(u: HospitalUnit, userId: number): void {
+    this.saveExecutives(u, (u.executives ?? []).map((e) => e.userId).filter((id) => id !== userId));
+  }
+  private saveExecutives(u: HospitalUnit, userIds: number[]): void {
+    this.svc.setExecutives(u.id, userIds).subscribe({
+      next: () => { this.flash(`Executives saved for ${u.name}`); this.reloadUnits(); },
+      error: (e) => { this.fail(e, `Failed to save executives for ${u.name}`); this.reloadUnits(); },
     });
   }
 

@@ -18,6 +18,8 @@ export interface HospitalUnit {
   isActive: boolean;
   departments: string[];
   wardIds: string[];
+  /** Unit executives: see the unit's cases and conduct its audits; no HOD actions. */
+  executives?: Array<{ userId: number; name: string | null }>;
 }
 
 export interface UnitPerson {
@@ -57,6 +59,9 @@ export class QualityUnitService {
   }
   update(id: number, body: Partial<{ name: string; type: UnitType; hodUserId: number | null; deputyUserId: number | null; isActive: boolean }>): Observable<{ data: HospitalUnit }> {
     return this.http.put<{ data: HospitalUnit }>(`${this.base}/${id}`, body);
+  }
+  setExecutives(id: number, userIds: number[]): Observable<{ data: { unitId: number; userIds: number[] } }> {
+    return this.http.put<{ data: { unitId: number; userIds: number[] } }>(`${this.base}/${id}/executives`, { userIds });
   }
   setMappings(id: number, departments: string[], wardIds: string[]): Observable<unknown> {
     return this.http.put(`${this.base}/${id}/mappings`, { departments, wardIds });

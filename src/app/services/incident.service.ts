@@ -62,6 +62,7 @@ export interface Incident {
   permissions?: {
     canTriage: boolean; canEditCapa: boolean; canClose: boolean; canChangeUnit: boolean; canTagQi: boolean;
     canReviewEffectiveness: boolean;
+    canAttachEvidence?: boolean; // manager, unit HOD or unit executive (older servers omit it)
   };
   escalations?: EscalationEvent[];
   // Phase 2 — harm-based severity + tracked CAPA.

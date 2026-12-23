@@ -50,7 +50,7 @@ export class IncidentDetailComponent implements OnInit, OnDestroy {
     const inc = this.incident;
     if (!inc || this.isLocked) return false;
     const isParty = this.myUserId !== null && (inc.reportedById === this.myUserId || inc.assignedToId === this.myUserId);
-    return this.isManager || isParty || !!inc.permissions?.canTriage;
+    return this.isManager || isParty || !!inc.permissions?.canTriage || !!inc.permissions?.canAttachEvidence;
   }
 
   // Server-computed permissions (manager, or HOD of the incident's unit).

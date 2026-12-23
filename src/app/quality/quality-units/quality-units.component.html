@@ -26,13 +26,15 @@
         </button>
       </div>
       <p class="qu-hint">
-        Units are separate from doctor specialties. One person can be HOD or deputy of several units.
+        Units are separate from doctor specialties. One person can be HOD, deputy or executive of several units.
         The HOD (and deputy) can investigate their unit's incidents and handle its complaints; closing an incident stays with the Quality Manager.
+        <b>Executives</b> see all of the unit's incidents, complaints and audits, get its new-case alerts, attach evidence and conduct its audits —
+        changing status, assigning, CAPA and closing stay with the HOD. Assign a complaint to an executive to let them work on it.
       </p>
 
       <table class="qu-table" *ngIf="units.length > 0">
         <thead>
-          <tr><th>Unit</th><th>Type</th><th>HOD</th><th>Deputy</th><th>Routes from</th><th>Active</th><th></th></tr>
+          <tr><th>Unit</th><th>Type</th><th>HOD</th><th>Deputy</th><th>Executives</th><th>Routes from</th><th>Active</th><th></th></tr>
         </thead>
         <tbody>
           <tr *ngFor="let u of units" [class.qu-inactive]="!u.isActive">
@@ -52,6 +54,16 @@
               <select [ngModel]="u.deputyUserId" (ngModelChange)="saveUnit(u, { deputyUserId: $event })">
                 <option [ngValue]="null">— none —</option>
                 <option *ngFor="let p of people" [ngValue]="p.id">{{ personLabel(p) }}</option>
+              </select>
+            </td>
+            <td class="qu-execs">
+              <span class="qu-exec" *ngFor="let e of u.executives">
+                {{ e.name || ('User #' + e.userId) }}
+                <button class="qu-exec-x" (click)="removeExecutive(u, e.userId)" [attr.aria-label]="'Remove ' + (e.name || e.userId) + ' as executive'">×</button>
+              </span>
+              <select #pick class="qu-exec-add" (change)="addExecutive(u, +pick.value || null, pick)" aria-label="Add an executive">
+                <option value="">＋ add executive</option>
+                <option *ngFor="let p of people" [value]="p.id" [disabled]="isOnUnit(u, p.id)">{{ personLabel(p) }}</option>
               </select>
             </td>
             <td class="qu-routes">

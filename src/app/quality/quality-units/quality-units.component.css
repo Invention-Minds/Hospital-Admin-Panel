@@ -28,6 +28,11 @@
 .qu-name { font-weight: 500; }
 .qu-routes span { display: block; font-size: 12px; }
 .qu-inactive { opacity: 0.55; }
+.qu-execs { min-width: 200px; }
+.qu-exec { display: inline-flex; align-items: center; gap: 4px; background: #eef2ff; color: #3730a3; border-radius: 999px; padding: 2px 4px 2px 9px; font-size: 12px; margin: 0 4px 4px 0; }
+.qu-exec-x { border: none; background: transparent; color: #6366f1; cursor: pointer; font-size: 14px; line-height: 1; padding: 0 4px; }
+.qu-exec-x:hover { color: #b91c1c; }
+.qu-table select.qu-exec-add { display: block; max-width: 200px; color: #4b5563; }
 
 .qu-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
 .qu-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #4b5563; }

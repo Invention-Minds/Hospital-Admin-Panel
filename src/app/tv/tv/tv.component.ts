@@ -398,8 +398,9 @@ export class TvComponent implements OnInit, OnDestroy {
         const latestAvailableFrom = availableDay?.availableFrom || 'N/A';
         doctor.time = latestAvailableFrom;
         doctor.image = 'sunil.svg';
-        doctor.roomNo = doctorDetails.roomNo
-        console.log(doctor.roomNo)
+        // The channel list already carries today's room (a today-only room from
+        // Mark arrived); fall back to the usual room only if it is missing.
+        doctor.roomNo = doctor.roomNo || doctorDetails.roomNo
 
         console.log(`Updated Doctor Time for ${doctor.name}: ${doctor.time}`);
       } else {

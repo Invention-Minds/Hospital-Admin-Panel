@@ -61,15 +61,20 @@
             [disabled]="!(role === 'admin' || role === 'super_admin' || subAdminType === 'Tele Caller' || employeeId === 'JMRH124'|| employeeId === 'JMRH178')">Unavailable Slots</button>
         </div>
         <div class="arrived-control" *ngIf="doctor.doctorType !=='Visiting Consultant'">
-          <button class="arrived-toggle" [ngClass]="{ 'is-arrived': isArrived(doctor) }"
+          <button class="arrived-toggle" [ngClass]="{ 'is-arrived': isArrived(doctor) && !hasEnded(doctor) }"
             (click)="toggleArrived(doctor)"
             [disabled]="!isHaveAccess() || !isTodaySelected() || arrivedToggleBusy[doctor.id]"
-            [pTooltip]="!isTodaySelected() ? 'Arrival can be marked only for today' : (isArrived(doctor) ? 'Click to mark as not arrived' : 'Mark this doctor as arrived')">
+            [pTooltip]="!isTodaySelected() ? 'Arrival can be marked only for today' : (hasEnded(doctor) ? 'Consultation ended — click to mark arrived again' : (isArrived(doctor) ? 'Click to mark as not arrived' : 'Mark this doctor as arrived'))">
             <span class="status-dot"></span>
-            {{ isArrived(doctor) ? 'Arrived' : 'Mark Arrived' }}
+            {{ hasEnded(doctor) ? 'Ended' : (isArrived(doctor) ? 'Arrived' : 'Mark Arrived') }}
           </button>
+          <button class="end-day-btn" *ngIf="isTodaySelected() && isArrived(doctor) && !hasEnded(doctor)"
+            (click)="endDoctorDay(doctor)" [disabled]="!isHaveAccess() || arrivedToggleBusy[doctor.id]"
+            pTooltip="Doctor finished for the day — removes them from the TV and frees the room">End Consultation</button>
           <div class="arrived-by" *ngIf="isArrived(doctor) && isTodaySelected() && arrivalInfo[doctor.id] as info">
             {{ info.arrivedAt | date: 'h:mm a' }}<ng-container *ngIf="info.markedByLabel"> · by {{ info.markedByLabel }}</ng-container>
+            <ng-container *ngIf="info.roomNo"> · Room {{ info.roomNo }} today</ng-container>
+            <ng-container *ngIf="info.endedAt"> · ended {{ info.endedAt | date: 'h:mm a' }}</ng-container>
           </div>
         </div>
         <!-- <div class="extra-slots-buttons" *ngIf="((role === 'admin' || role === 'super_admin') && doctor.doctorType !== 'Visiting Consultant')">
@@ -260,6 +265,32 @@
     </div>
   </div>
   
+
+  <!-- Mark arrived refused: another doctor is still in the room -->
+  <div class="custom-dialog-backdrop" *ngIf="roomClash as c">
+    <div class="custom-dialog room-clash">
+      <h3 class="heading-unavailable">Room {{ c.room }} is occupied</h3>
+      <p class="rc-text"><b>{{ c.occupiedBy.name }}</b> is still in Room {{ c.room }} and has not ended consultation.
+        To mark <b>{{ c.doctor.name }}</b> arrived, give another room or end {{ c.occupiedBy.name }}'s consultation.</p>
+
+      <div class="rc-block">
+        <label class="rc-label" for="rcRoom">Give another room</label>
+        <input id="rcRoom" type="text" class="rc-input" [(ngModel)]="c.newRoom" placeholder="Room number" (keyup.enter)="resolveRoomClash('room')">
+        <div class="rc-scope">
+          <label><input type="radio" name="rcScope" value="today" [(ngModel)]="c.scope"> Today only</label>
+          <label><input type="radio" name="rcScope" value="permanent" [(ngModel)]="c.scope"> Permanent (change usual room)</label>
+        </div>
+      </div>
+
+      <p class="rc-error" *ngIf="c.error">{{ c.error }}</p>
+
+      <div class="dialog-actions">
+        <button class="update-unavailable" [disabled]="c.busy" (click)="resolveRoomClash('room')">Use this room</button>
+        <button class="update-unavailable rc-end" [disabled]="c.busy" (click)="resolveRoomClash('end')">End {{ c.occupiedBy.name }}'s consultation</button>
+        <button class="cancel" [disabled]="c.busy" (click)="closeRoomClash()">Cancel</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Warning Dialog for future appointments -->
   <div class="custom-dialog-backdrop" *ngIf="showWarningDialog">

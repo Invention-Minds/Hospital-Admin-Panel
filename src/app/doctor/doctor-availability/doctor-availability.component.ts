@@ -71,7 +71,19 @@ export class DoctorAvailabilityComponent {
   arrivedDoctorIds: number[] = []; // Doctors marked "came" today (drives TV display)
   arrivedToggleBusy: { [doctorId: number]: boolean } = {};
   /** Arrival time + who marked it, per doctor, for today. */
-  arrivalInfo: { [doctorId: number]: { arrivedAt: string; markedByLabel: string | null } } = {};
+  arrivalInfo: {
+    [doctorId: number]: { arrivedAt: string; markedByLabel: string | null; roomNo?: string | null; endedAt?: string | null };
+  } = {};
+  /** Mark arrived refused because another doctor is still in the room. */
+  roomClash: {
+    doctor: any;
+    room: string;
+    occupiedBy: { doctorId: number; name: string };
+    newRoom: string;
+    scope: 'today' | 'permanent';
+    busy: boolean;
+    error: string;
+  } | null = null;
   private doctorsSub?: Subscription; // In-flight paged request (cancelled when a newer one starts)
   private searchDebounce?: ReturnType<typeof setTimeout>;
 
@@ -634,7 +646,9 @@ export class DoctorAvailabilityComponent {
         this.arrivedDoctorIds = res.doctorIds || [];
         this.arrivalInfo = {};
         for (const a of res.arrivals || []) {
-          this.arrivalInfo[a.doctorId] = { arrivedAt: a.arrivedAt, markedByLabel: a.markedByLabel };
+          this.arrivalInfo[a.doctorId] = {
+            arrivedAt: a.arrivedAt, markedByLabel: a.markedByLabel, roomNo: a.roomNo ?? null, endedAt: a.endedAt ?? null,
+          };
         }
       },
       error: (error) => console.error('Error fetching today attendance:', error),
@@ -655,7 +669,9 @@ export class DoctorAvailabilityComponent {
       return;
     }
     this.arrivedToggleBusy[doctor.id] = true;
-    const currentlyArrived = this.isArrived(doctor);
+    // An ended doctor counts as not on duty: clicking marks them back in
+    // (e.g. an evening session) rather than undoing the arrival.
+    const currentlyArrived = this.isArrived(doctor) && !this.hasEnded(doctor);
     const request$ = currentlyArrived
       ? this.doctorService.unmarkArrived(doctor.id)
       : this.doctorService.markArrived(doctor.id);
@@ -673,13 +689,106 @@ export class DoctorAvailabilityComponent {
         });
       },
       error: (error) => {
-        console.error('Error updating arrival:', error);
         this.arrivedToggleBusy[doctor.id] = false;
+        if (!currentlyArrived && error?.status === 409 && error?.error?.code === 'ROOM_OCCUPIED') {
+          this.openRoomClash(doctor, error.error);
+          return;
+        }
+        console.error('Error updating arrival:', error);
         this.messageService.add({
           severity: 'error',
           summary: 'Update failed',
           detail: 'Could not update arrival status.',
         });
+      },
+    });
+  }
+
+  hasEnded(doctor: any): boolean {
+    return !!this.arrivalInfo[doctor.id]?.endedAt;
+  }
+
+  /** Room the doctor sits in today: today-only room, else the usual one. */
+  todayRoom(doctor: any): string | null {
+    return this.arrivalInfo[doctor.id]?.roomNo || doctor.roomNo || null;
+  }
+
+  private openRoomClash(doctor: any, body: { room: string; occupiedBy: { doctorId: number; name: string } }): void {
+    this.roomClash = {
+      doctor, room: body.room, occupiedBy: body.occupiedBy, newRoom: '', scope: 'today', busy: false, error: '',
+    };
+  }
+
+  closeRoomClash(): void {
+    this.roomClash = null;
+  }
+
+  /** Resolve the clash: give another room (today / permanent) or end the other doctor first. */
+  resolveRoomClash(action: 'room' | 'end'): void {
+    const c = this.roomClash;
+    if (!c || c.busy) return;
+    if (action === 'room' && !c.newRoom.trim()) {
+      c.error = 'Enter the new room number.';
+      return;
+    }
+    const options = action === 'room'
+      ? { roomNo: c.newRoom.trim(), roomScope: c.scope }
+      : { endDoctorId: c.occupiedBy.doctorId };
+    c.busy = true;
+    c.error = '';
+    this.doctorService.markArrived(c.doctor.id, options).subscribe({
+      next: (res) => {
+        this.arrivedDoctorIds = res.doctorIds || [];
+        if (action === 'room' && c.scope === 'permanent') c.doctor.roomNo = c.newRoom.trim();
+        this.roomClash = null;
+        this.fetchTodayAttendance();
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Marked arrived',
+          detail: action === 'room'
+            ? `${c.doctor.name} in Room ${c.newRoom.trim()}${c.scope === 'today' ? ' (today only)' : ''}.`
+            : `${c.occupiedBy.name}'s consultation ended. ${c.doctor.name} shown on TV.`,
+        });
+      },
+      error: (error) => {
+        c.busy = false;
+        if (error?.status === 409 && error?.error?.code === 'ROOM_OCCUPIED') {
+          // The new room is taken too — show who is in it now.
+          c.room = error.error.room;
+          c.occupiedBy = error.error.occupiedBy;
+          c.newRoom = '';
+          c.error = `Room ${error.error.room} is also occupied.`;
+          return;
+        }
+        c.error = 'Could not mark arrived. Please try again.';
+      },
+    });
+  }
+
+  /** Front desk ends a doctor's day (e.g. the doctor left without pressing it). */
+  endDoctorDay(doctor: any): void {
+    if (!this.isHaveAccess() || this.arrivedToggleBusy[doctor.id]) return;
+    if (!confirm(`End consultation for ${doctor.name}? They will be removed from the TV and Room ${this.todayRoom(doctor) ?? ''} will be free.`)) return;
+    this.sendEndDay(doctor, false);
+  }
+
+  private sendEndDay(doctor: any, force: boolean): void {
+    this.arrivedToggleBusy[doctor.id] = true;
+    this.doctorService.endConsultationDay(doctor.id, force).subscribe({
+      next: () => {
+        this.arrivedToggleBusy[doctor.id] = false;
+        this.fetchTodayAttendance();
+        this.messageService.add({ severity: 'success', summary: 'Consultation ended', detail: `${doctor.name} removed from TV.` });
+      },
+      error: (error) => {
+        this.arrivedToggleBusy[doctor.id] = false;
+        if (error?.status === 409 && error?.error?.code === 'PATIENTS_WAITING') {
+          if (confirm(`${error.error.waiting} checked-in patient(s) of ${doctor.name} are not finished yet. End anyway?`)) {
+            this.sendEndDay(doctor, true);
+          }
+          return;
+        }
+        this.messageService.add({ severity: 'error', summary: 'Update failed', detail: 'Could not end consultation.' });
       },
     });
   }

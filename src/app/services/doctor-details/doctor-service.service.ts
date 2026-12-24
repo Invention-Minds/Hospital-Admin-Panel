@@ -24,6 +24,19 @@ export interface DoctorArrival {
   arrivedAt: string;
   markedBy: string | null;
   markedByLabel: string | null;
+  /** Today-only room; null = the doctor's usual room. */
+  roomNo?: string | null;
+  /** Set once the doctor ended consultation for the day. */
+  endedAt?: string | null;
+  endedBy?: string | null;
+}
+
+/** Room hand-over options for Mark arrived (see POST /attendance/mark). */
+export interface MarkArrivedOptions {
+  roomNo?: string;
+  roomScope?: 'today' | 'permanent';
+  /** End this doctor's day first — they are in the room being taken. */
+  endDoctorId?: number;
 }
 
 export interface DoctorChangeLogPage {
@@ -258,8 +271,13 @@ export class DoctorServiceService {
   getTodayAttendance(): Observable<{ date: string; doctorIds: number[]; arrivals?: DoctorArrival[] }> {
     return this.http.get<{ date: string; doctorIds: number[]; arrivals?: DoctorArrival[] }>(`${this.apiUrl}/attendance/today`);
   }
-  markArrived(doctorId: number): Observable<{ date: string; doctorIds: number[] }> {
-    return this.http.post<{ date: string; doctorIds: number[] }>(`${this.apiUrl}/attendance/mark`, { doctorId });
+  /** 409 { code: 'ROOM_OCCUPIED', room, occupiedBy: { doctorId, name } } when the room is taken. */
+  markArrived(doctorId: number, options: MarkArrivedOptions = {}): Observable<{ date: string; doctorIds: number[] }> {
+    return this.http.post<{ date: string; doctorIds: number[] }>(`${this.apiUrl}/attendance/mark`, { doctorId, ...options });
+  }
+  /** Doctor done for the day. 409 { code: 'PATIENTS_WAITING', waiting } unless force. */
+  endConsultationDay(doctorId: number, force = false): Observable<{ date: string; endedAt: string; alreadyEnded?: boolean }> {
+    return this.http.post<{ date: string; endedAt: string; alreadyEnded?: boolean }>(`${this.apiUrl}/attendance/end`, { doctorId, force });
   }
   unmarkArrived(doctorId: number): Observable<{ date: string; doctorIds: number[] }> {
     return this.http.post<{ date: string; doctorIds: number[] }>(`${this.apiUrl}/attendance/unmark`, { doctorId });

@@ -42,6 +42,7 @@ export class DoctorUpdatesComponent implements OnInit {
     { value: 'EXTRA_SLOTS', label: 'Extra slots' },
     { value: 'ARRIVED', label: 'Arrived' },
     { value: 'ARRIVAL_UNDONE', label: 'Arrival undone' },
+    { value: 'CONSULTATION_ENDED', label: 'Consultation ended' },
   ];
   private readonly actionLabels = new Map(this.actions.map((a) => [a.value, a.label]));
 

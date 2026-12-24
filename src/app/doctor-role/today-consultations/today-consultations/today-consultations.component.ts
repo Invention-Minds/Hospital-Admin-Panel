@@ -1558,34 +1558,39 @@ export class TodayConsultationsComponent {
       this.currentDepartmentName = this.doctor.departmentName
       this.currentDoctorName = this.doctor.name
       this.currentDoctorId = this.doctorId
-      this.channelService.getChannelsByDoctor(this.currentDoctorId).subscribe({
-        next: (response) => {
-          console.log(response)
-          const channelId = response.channelId;
-          const doctorData = {
-            channelId: channelId,
-            doctorId: this.currentDoctorId
-          }
-          this.channelService.removeDoctorFromChannel(doctorData).subscribe({
-            next: (response) => {
-              // console.log('Doctor Removed From the Channel')
-              this.messageService.add({
-                severity: 'success',
-                summary: 'Success',
-                detail: 'Thank you, you have completed all your consultations for today',
-              });
-            },
-            error: (error) => {
-              console.error('Error deleting doctor from channel:', error);
-            }
-          })
-        },
-        error: (error) => {
-          console.error('Error submitting getting channel:', error);
-
-        }
-      })
+      // Ends the doctor's day on the server: off the TV and the room is free.
+      // (Removing the channel assignment alone was undone by the per-minute
+      // assignment job while the doctor was still marked arrived.)
+      this.sendEndConsultationDay(false);
     }
+  }
+
+  private sendEndConsultationDay(force: boolean): void {
+    this.doctorService.endConsultationDay(this.currentDoctorId, force).subscribe({
+      next: () => {
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Success',
+          detail: 'Thank you, you have completed all your consultations for today',
+        });
+      },
+      error: (error) => {
+        this.isEndConsultation = false;
+        if (error?.status === 409 && error?.error?.code === 'PATIENTS_WAITING') {
+          if (confirm(`${error.error.waiting} checked-in patient(s) are not finished yet. End consultation anyway?`)) {
+            this.isEndConsultation = true;
+            this.sendEndConsultationDay(true);
+          }
+          return;
+        }
+        if (error?.status === 404 && error?.error?.code === 'NOT_ARRIVED') {
+          this.messageService.add({ severity: 'warn', summary: 'Not marked arrived', detail: 'You are not marked arrived today, so there is nothing to end.' });
+          return;
+        }
+        console.error('Error ending consultation:', error);
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Could not end consultation. Please try again.' });
+      },
+    });
   }
   cancel() {
     this.showCancelPopup = false

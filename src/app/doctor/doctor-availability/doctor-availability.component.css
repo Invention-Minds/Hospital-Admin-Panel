@@ -1104,3 +1104,38 @@ line-height: normal;
   background: #fff5f5;
   color: #842029;
 }
+
+/* Front desk "End Consultation" beside the Arrived toggle */
+.end-day-btn {
+  height: 32px;
+  margin-left: 8px;
+  padding: 0 12px;
+  border-radius: 16px;
+  border: 1px solid #b42318;
+  background: transparent;
+  color: #b42318;
+  cursor: pointer;
+  font-family: Kanit;
+  font-size: 13px;
+}
+.end-day-btn:hover:not(:disabled) { background: rgba(180, 35, 24, 0.08); }
+.end-day-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Room occupied dialog */
+.room-clash { width: 520px; max-width: 92vw; color: #1f2937; }
+.room-clash .rc-text { color: #1f2937; line-height: 1.5; margin: 8px 0 14px; }
+.room-clash .rc-block { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; }
+.room-clash .rc-label { display: block; font-weight: 600; margin-bottom: 6px; }
+.room-clash .rc-input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+.room-clash .rc-scope { display: flex; gap: 18px; margin-top: 10px; flex-wrap: wrap; }
+.room-clash .rc-scope label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.room-clash .rc-error { color: #b42318; margin: 10px 0 0; }
+.room-clash .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.room-clash .rc-end { background: #b42318; }

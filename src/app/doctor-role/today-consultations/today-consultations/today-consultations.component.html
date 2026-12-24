@@ -1846,3 +1846,13 @@
     ></button>
 </div>
 </div>
+
+<!-- End consultation for the day (doctor) -->
+<app-confirm-dialog *ngIf="endDayAsk as a"
+  [visible]="!a.busy"
+  [severity]="a.waiting ? 'warning' : 'danger'"
+  [title]="a.waiting ? 'Patients still waiting' : 'End consultation'"
+  [message]="endDayMessage()"
+  [confirmLabel]="a.waiting ? 'End anyway' : 'End consultation'"
+  (confirm)="confirmEndDay()"
+  (cancel)="cancelEndDay()"></app-confirm-dialog>

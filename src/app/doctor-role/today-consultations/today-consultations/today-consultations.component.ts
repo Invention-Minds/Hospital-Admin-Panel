@@ -1558,16 +1558,36 @@ export class TodayConsultationsComponent {
       this.currentDepartmentName = this.doctor.departmentName
       this.currentDoctorName = this.doctor.name
       this.currentDoctorId = this.doctorId
-      // Ends the doctor's day on the server: off the TV and the room is free.
-      // (Removing the channel assignment alone was undone by the per-minute
-      // assignment job while the doctor was still marked arrived.)
-      this.sendEndConsultationDay(false);
+      // Confirm in the in-app dialog; confirmEndDay() ends the day on the
+      // server (off the TV, room freed). Removing the channel assignment alone
+      // was undone by the per-minute assignment job.
+      this.endDayAsk = { waiting: null, busy: false };
     }
   }
 
-  private sendEndConsultationDay(force: boolean): void {
+  /** End consultation dialog; waiting is set once the server reports unfinished patients. */
+  endDayAsk: { waiting: number | null; busy: boolean } | null = null;
+
+  endDayMessage(): string {
+    const w = this.endDayAsk?.waiting;
+    return w
+      ? `${w} checked-in patient${w === 1 ? ' is' : 's are'} not finished yet. End your consultation anyway?`
+      : 'Have you finished all your consultations for today? You will be removed from the TV and your room will be free for the next doctor.';
+  }
+
+  cancelEndDay(): void {
+    this.endDayAsk = null;
+    this.isEndConsultation = false;
+  }
+
+  confirmEndDay(): void {
+    const a = this.endDayAsk;
+    if (!a || a.busy) return;
+    const force = a.waiting !== null; // after the warning, confirm = end anyway
+    a.busy = true;
     this.doctorService.endConsultationDay(this.currentDoctorId, force).subscribe({
       next: () => {
+        this.endDayAsk = null;
         this.messageService.add({
           severity: 'success',
           summary: 'Success',
@@ -1575,14 +1595,13 @@ export class TodayConsultationsComponent {
         });
       },
       error: (error) => {
-        this.isEndConsultation = false;
+        a.busy = false;
         if (error?.status === 409 && error?.error?.code === 'PATIENTS_WAITING') {
-          if (confirm(`${error.error.waiting} checked-in patient(s) are not finished yet. End consultation anyway?`)) {
-            this.isEndConsultation = true;
-            this.sendEndConsultationDay(true);
-          }
+          a.waiting = Number(error.error.waiting) || 1; // dialog switches to the warning
           return;
         }
+        this.endDayAsk = null;
+        this.isEndConsultation = false;
         if (error?.status === 404 && error?.error?.code === 'NOT_ARRIVED') {
           this.messageService.add({ severity: 'warn', summary: 'Not marked arrived', detail: 'You are not marked arrived today, so there is nothing to end.' });
           return;

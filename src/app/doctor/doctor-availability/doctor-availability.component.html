@@ -48,6 +48,10 @@
   <!-- Doctor Details & Slots -->
   <div class="doctor-slot-container" *ngFor="let doctor of filteredDoctors">
     <div class="doctor-profile" [ngClass]="{ 'unavailable-doctor': doctor.isUnavailable }" *ngIf="!isLoading">
+      <div class="duty-state" *ngIf="isTodaySelected() && doctor.doctorType !== 'Visiting Consultant'"
+        [ngClass]="hasEnded(doctor) ? 'is-ended' : (isArrived(doctor) ? 'is-on' : 'is-off')">
+        {{ hasEnded(doctor) ? 'Ended' : (isArrived(doctor) ? 'On duty' : 'Not arrived') }}
+      </div>
       <img src="/icons/male-doctor.svg" alt="Doctor Image" class="doctor-avatar" />
       <div class="doctor-info">
         <h3 class="doctor-name">{{ doctor.name }}</h3>
@@ -61,16 +65,22 @@
             [disabled]="!(role === 'admin' || role === 'super_admin' || subAdminType === 'Tele Caller' || employeeId === 'JMRH124'|| employeeId === 'JMRH178')">Unavailable Slots</button>
         </div>
         <div class="arrived-control" *ngIf="doctor.doctorType !=='Visiting Consultant'">
-          <button class="arrived-toggle" [ngClass]="{ 'is-arrived': isArrived(doctor) && !hasEnded(doctor) }"
-            (click)="toggleArrived(doctor)"
-            [disabled]="!isHaveAccess() || !isTodaySelected() || arrivedToggleBusy[doctor.id]"
-            [pTooltip]="!isTodaySelected() ? 'Arrival can be marked only for today' : (hasEnded(doctor) ? 'Consultation ended — click to mark arrived again' : (isArrived(doctor) ? 'Click to mark as not arrived' : 'Mark this doctor as arrived'))">
-            <span class="status-dot"></span>
-            {{ hasEnded(doctor) ? 'Ended' : (isArrived(doctor) ? 'Arrived' : 'Mark Arrived') }}
-          </button>
-          <button class="end-day-btn" *ngIf="isTodaySelected() && isArrived(doctor) && !hasEnded(doctor)"
-            (click)="endDoctorDay(doctor)" [disabled]="!isHaveAccess() || arrivedToggleBusy[doctor.id]"
-            pTooltip="Doctor finished for the day — removes them from the TV and frees the room">End Consultation</button>
+          <div class="duty-group" [class.is-joined]="isTodaySelected() && isArrived(doctor) && !hasEnded(doctor)">
+            <button class="arrived-toggle"
+              [ngClass]="{ 'is-arrived': isArrived(doctor) && !hasEnded(doctor), 'is-ended': isTodaySelected() && hasEnded(doctor) }"
+              (click)="toggleArrived(doctor)"
+              [disabled]="!isHaveAccess() || !isTodaySelected() || arrivedToggleBusy[doctor.id]"
+              [pTooltip]="!isTodaySelected() ? 'Arrival can be marked only for today' : (hasEnded(doctor) ? 'Consultation ended — click to mark arrived again' : (isArrived(doctor) ? 'Click to mark as not arrived' : 'Mark this doctor as arrived'))">
+              <span class="status-dot"></span>
+              {{ hasEnded(doctor) ? 'Ended' : (isArrived(doctor) ? 'Arrived' : 'Mark Arrived') }}
+            </button>
+            <button class="end-day-btn" *ngIf="isTodaySelected() && isArrived(doctor) && !hasEnded(doctor)"
+              (click)="endDoctorDay(doctor)" [disabled]="!isHaveAccess() || arrivedToggleBusy[doctor.id]"
+              aria-label="End consultation"
+              pTooltip="End consultation — doctor finished for the day; removes them from the TV and frees the room">
+              <i class="pi pi-power-off"></i> End
+            </button>
+          </div>
           <div class="arrived-by" *ngIf="isArrived(doctor) && isTodaySelected() && arrivalInfo[doctor.id] as info">
             {{ info.arrivedAt | date: 'h:mm a' }}<ng-container *ngIf="info.markedByLabel"> · by {{ info.markedByLabel }}</ng-container>
             <ng-container *ngIf="info.roomNo"> · Room {{ info.roomNo }} today</ng-container>
@@ -266,28 +276,60 @@
   </div>
   
 
-  <!-- Mark arrived refused: another doctor is still in the room -->
-  <div class="custom-dialog-backdrop" *ngIf="roomClash as c">
-    <div class="custom-dialog room-clash">
-      <h3 class="heading-unavailable">Room {{ c.room }} is occupied</h3>
-      <p class="rc-text"><b>{{ c.occupiedBy.name }}</b> is still in Room {{ c.room }} and has not ended consultation.
-        To mark <b>{{ c.doctor.name }}</b> arrived, give another room or end {{ c.occupiedBy.name }}'s consultation.</p>
+  <!-- End consultation (front desk) -->
+  <app-confirm-dialog *ngIf="endAsk as a"
+    [visible]="!a.busy"
+    [severity]="a.waiting ? 'warning' : 'danger'"
+    [title]="a.waiting ? 'Patients still waiting' : 'End consultation'"
+    [message]="endAskMessage()"
+    [confirmLabel]="a.waiting ? 'End anyway' : 'End consultation'"
+    (confirm)="confirmEndDay()"
+    (cancel)="endAsk = null"></app-confirm-dialog>
 
-      <div class="rc-block">
-        <label class="rc-label" for="rcRoom">Give another room</label>
-        <input id="rcRoom" type="text" class="rc-input" [(ngModel)]="c.newRoom" placeholder="Room number" (keyup.enter)="resolveRoomClash('room')">
-        <div class="rc-scope">
-          <label><input type="radio" name="rcScope" value="today" [(ngModel)]="c.scope"> Today only</label>
-          <label><input type="radio" name="rcScope" value="permanent" [(ngModel)]="c.scope"> Permanent (change usual room)</label>
-        </div>
+  <!-- Mark arrived refused: another doctor is still in the room -->
+  <div class="rc-scrim" *ngIf="roomClash as c" (click)="!c.busy && closeRoomClash()">
+    <div class="rc-panel" role="dialog" aria-modal="true" aria-labelledby="rc-title" (click)="$event.stopPropagation()">
+      <div class="rc-header">
+        <span class="rc-header__icon" aria-hidden="true"><i class="pi pi-exclamation-triangle"></i></span>
+        <h2 id="rc-title" class="rc-header__title">Room {{ c.room }} is occupied</h2>
+        <button type="button" class="rc-header__close" aria-label="Close dialog" [disabled]="c.busy" (click)="closeRoomClash()">
+          <i class="pi pi-times"></i>
+        </button>
       </div>
 
-      <p class="rc-error" *ngIf="c.error">{{ c.error }}</p>
+      <div class="rc-body">
+        <p class="rc-message"><b>{{ c.occupiedBy.name }}</b> is still in Room {{ c.room }} and has not ended consultation.
+          Choose how to mark <b>{{ c.doctor.name }}</b> arrived.</p>
 
-      <div class="dialog-actions">
-        <button class="update-unavailable" [disabled]="c.busy" (click)="resolveRoomClash('room')">Use this room</button>
-        <button class="update-unavailable rc-end" [disabled]="c.busy" (click)="resolveRoomClash('end')">End {{ c.occupiedBy.name }}'s consultation</button>
-        <button class="cancel" [disabled]="c.busy" (click)="closeRoomClash()">Cancel</button>
+        <div class="rc-option">
+          <div class="rc-option__title">Give another room</div>
+          <input type="text" class="rc-input" [(ngModel)]="c.newRoom" placeholder="Room number"
+            (keyup.enter)="resolveRoomClash('room')" [disabled]="c.busy">
+          <div class="rc-scope" role="radiogroup" aria-label="How long">
+            <label class="rc-pill" [class.is-on]="c.scope === 'today'">
+              <input type="radio" name="rcScope" value="today" [(ngModel)]="c.scope"> Today only
+            </label>
+            <label class="rc-pill" [class.is-on]="c.scope === 'permanent'">
+              <input type="radio" name="rcScope" value="permanent" [(ngModel)]="c.scope"> Permanent
+            </label>
+          </div>
+          <div class="rc-hint">{{ c.scope === 'today' ? 'Back to the usual room from tomorrow.' : 'Changes ' + c.doctor.name + '\'s usual room.' }}</div>
+          <button type="button" class="rc-btn rc-btn--primary" [disabled]="c.busy" (click)="resolveRoomClash('room')">Use this room</button>
+        </div>
+
+        <div class="rc-or"><span>or</span></div>
+
+        <div class="rc-option">
+          <div class="rc-option__title">End {{ c.occupiedBy.name }}'s consultation</div>
+          <div class="rc-hint">{{ c.occupiedBy.name }} leaves the TV and {{ c.doctor.name }} takes Room {{ c.room }}.</div>
+          <button type="button" class="rc-btn rc-btn--danger" [disabled]="c.busy" (click)="resolveRoomClash('end')">End consultation &amp; continue</button>
+        </div>
+
+        <p class="rc-error" *ngIf="c.error"><i class="pi pi-exclamation-circle"></i> {{ c.error }}</p>
+      </div>
+
+      <div class="rc-footer">
+        <button type="button" class="rc-btn rc-btn--cancel" [disabled]="c.busy" (click)="closeRoomClash()">Cancel</button>
       </div>
     </div>
   </div>

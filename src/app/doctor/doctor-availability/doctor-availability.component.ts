@@ -74,6 +74,8 @@ export class DoctorAvailabilityComponent {
   arrivalInfo: {
     [doctorId: number]: { arrivedAt: string; markedByLabel: string | null; roomNo?: string | null; endedAt?: string | null };
   } = {};
+  /** End consultation confirmation (waiting set once the server reports unfinished patients). */
+  endAsk: { doctor: any; waiting: number | null; busy: boolean } | null = null;
   /** Mark arrived refused because another doctor is still in the room. */
   roomClash: {
     doctor: any;
@@ -768,26 +770,42 @@ export class DoctorAvailabilityComponent {
   /** Front desk ends a doctor's day (e.g. the doctor left without pressing it). */
   endDoctorDay(doctor: any): void {
     if (!this.isHaveAccess() || this.arrivedToggleBusy[doctor.id]) return;
-    if (!confirm(`End consultation for ${doctor.name}? They will be removed from the TV and Room ${this.todayRoom(doctor) ?? ''} will be free.`)) return;
-    this.sendEndDay(doctor, false);
+    this.endAsk = { doctor, waiting: null, busy: false };
   }
 
-  private sendEndDay(doctor: any, force: boolean): void {
-    this.arrivedToggleBusy[doctor.id] = true;
-    this.doctorService.endConsultationDay(doctor.id, force).subscribe({
+  /** Text of the End consultation dialog. */
+  endAskMessage(): string {
+    const a = this.endAsk;
+    if (!a) return '';
+    if (a.waiting) {
+      return `${a.doctor.name} has ${a.waiting} checked-in patient${a.waiting === 1 ? '' : 's'} not finished yet. End the consultation anyway?`;
+    }
+    const room = this.todayRoom(a.doctor);
+    return `End today's consultation for ${a.doctor.name}? They will be removed from the TV and ${room ? `Room ${room}` : 'their room'} will be free for another doctor.`;
+  }
+
+  confirmEndDay(): void {
+    const a = this.endAsk;
+    if (!a || a.busy) return;
+    // Once the server has reported waiting patients, confirming means "end anyway".
+    const force = a.waiting !== null;
+    a.busy = true;
+    this.arrivedToggleBusy[a.doctor.id] = true;
+    this.doctorService.endConsultationDay(a.doctor.id, force).subscribe({
       next: () => {
-        this.arrivedToggleBusy[doctor.id] = false;
+        this.arrivedToggleBusy[a.doctor.id] = false;
+        this.endAsk = null;
         this.fetchTodayAttendance();
-        this.messageService.add({ severity: 'success', summary: 'Consultation ended', detail: `${doctor.name} removed from TV.` });
+        this.messageService.add({ severity: 'success', summary: 'Consultation ended', detail: `${a.doctor.name} removed from TV.` });
       },
       error: (error) => {
-        this.arrivedToggleBusy[doctor.id] = false;
+        this.arrivedToggleBusy[a.doctor.id] = false;
+        a.busy = false;
         if (error?.status === 409 && error?.error?.code === 'PATIENTS_WAITING') {
-          if (confirm(`${error.error.waiting} checked-in patient(s) of ${doctor.name} are not finished yet. End anyway?`)) {
-            this.sendEndDay(doctor, true);
-          }
+          a.waiting = Number(error.error.waiting) || 1; // dialog switches to the warning
           return;
         }
+        this.endAsk = null;
         this.messageService.add({ severity: 'error', summary: 'Update failed', detail: 'Could not end consultation.' });
       },
     });

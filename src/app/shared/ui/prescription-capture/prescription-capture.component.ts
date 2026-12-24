@@ -161,13 +161,14 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
    * Current on-screen prescription, for a parent (e.g. OPD) that prints the
    * whole assessment in one PDF. Returns only filled drug rows.
    */
-  getPrescriptionForPrint(): { prescribedDate: string; tablets: any[] } {
+  getPrescriptionForPrint(): { prescribedDate: string; tablets: any[]; remarks: string } {
     const tablets = (this.tablets.value || []).filter(
       (t: any) => t && (t.genericName || t.brandName),
     );
     return {
       prescribedDate: this.form.get('prescribedDate')?.value || this.today,
       tablets,
+      remarks: String(this.form.get('remarks')?.value ?? '').trim(),
     };
   }
 
@@ -177,7 +178,7 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
    * the latest SAVED prescription for this prn so "already prescribed" still
    * prints.
    */
-  getPrescriptionForPrintAsync(): Promise<{ prescribedDate: string; tablets: any[] }> {
+  getPrescriptionForPrintAsync(): Promise<{ prescribedDate: string; tablets: any[]; remarks: string }> {
     const onScreen = this.getPrescriptionForPrint();
     if (onScreen.tablets.length || !this.prn) return Promise.resolve(onScreen);
     return new Promise((resolve) => {
@@ -190,6 +191,7 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
           resolve({
             prescribedDate: latest?.prescribedDate || onScreen.prescribedDate,
             tablets: (latest?.tablets ?? []).filter((t: any) => t && (t.genericName || t.brandName)),
+            remarks: String(latest?.remarks ?? '').trim(),
           });
         },
         error: () => resolve(onScreen),
@@ -955,6 +957,7 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
       this.filteredBrandNames.push([]);
     }
     if (this.tablets.length === 0) this.addTablet();
+    this.form.get('remarks')?.setValue(p.remarks ?? '');
     this.favoriteSet.clear();
     this.editingPrescriptionId = p.prescriptionId;
     this.saved = false;
@@ -974,6 +977,7 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     this.brandPopupPos = [];
     this.resetGenericSuggestionState('tablets');
     this.addTablet();
+    this.form.get('remarks')?.setValue('');
   }
 
   selectPrescription(p: any): void {
@@ -998,7 +1002,7 @@ export class PrescriptionCaptureComponent implements OnInit, OnChanges {
     this.isButtonLoading = true;
     if (this.editingPrescriptionId) {
       const id = this.editingPrescriptionId;
-      this.prescriptionService.updatePrescription(id, { tablets: payload.tablets }).subscribe({
+      this.prescriptionService.updatePrescription(id, { tablets: payload.tablets, remarks: payload.remarks ?? '' }).subscribe({
         next: (response: any) => {
           this.messageService.add({ severity: 'success', summary: 'Updated', detail: `Prescription ${id} updated.` });
           this.selectPrescriptionPrint = [response?.data];

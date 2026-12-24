@@ -264,7 +264,7 @@ export function investigationPdfBlocks(investigationOrders: any[]): any[] {
 /** Drugs prescribed on this visit — same table as the assessment print. */
 export function prescriptionPdfBlocks(prescriptions: any[]): any[] {
   const tablets = (prescriptions ?? []).flatMap((p: any) => p.tablets ?? []);
-  return buildPrescriptionBlocks(tablets);
+  return buildPrescriptionBlocks(tablets, (prescriptions ?? []).map((p: any) => p?.remarks));
 }
 
 // ─── The summary ──────────────────────────────────────────────────────────

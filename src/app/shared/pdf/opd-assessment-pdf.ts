@@ -244,8 +244,16 @@ export function buildOpdAssessmentContent(input: OpdAssessmentPdfInput): any[] {
 export const OPD_PDF_GRID_LAYOUT: any = csTableLayout(1);
 
 /** Prescription drug rows — identical table for both printouts. */
-export function buildPrescriptionBlocks(tablets: any[]): any[] {
-  if (!tablets || !tablets.length) return [];
+export function buildPrescriptionBlocks(tablets: any[], remarks?: string | string[] | null): any[] {
+  // Prescription remarks: one or several (the visit summary can hold more than one prescription).
+  const notes = [...new Set((Array.isArray(remarks) ? remarks : [remarks])
+    .map((r) => String(r ?? '').trim()).filter(Boolean))];
+  const remarksBlock = notes.length
+    ? [{ text: [{ text: 'Remarks: ', bold: true }, notes.join('\n')], fontSize: 9, margin: [0, -8, 0, 15] }]
+    : [];
+  if (!tablets || !tablets.length) {
+    return notes.length ? [csHeading('Medicines prescribed'), { ...remarksBlock[0], margin: [0, 5, 0, 15] }] : [];
+  }
   return [
     csHeading('Medicines prescribed'),
     {
@@ -267,6 +275,7 @@ export function buildPrescriptionBlocks(tablets: any[]): any[] {
       layout: OPD_PDF_GRID_LAYOUT,
       margin: [0, 5, 0, 15],
     },
+    ...remarksBlock,
   ];
 }
 

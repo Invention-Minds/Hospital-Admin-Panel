@@ -104,7 +104,8 @@
               </div>
             </div>
     
-            <table class="queue-table-1">
+            <!-- Patient-In + Next pinned; the rest pages QUEUE_PAGE_SIZE at a time (queueView). -->
+            <table class="queue-table-1" *ngIf="queueView(doctor) as qv">
               <thead>
                 <tr>
                   <th style="text-align: center;">No.</th>
@@ -114,15 +115,15 @@
                 </tr>
               </thead>
               <tbody>
-                <tr *ngIf="doctor.patients && doctor.patients.length === 0">
+                <tr *ngIf="qv.total === 0">
                   <td colspan="4" style="text-align: center;">No Active Waitlists</td>
                 </tr>
                 <tr
-                  *ngFor="let patient of doctor.patients; let i = index; trackBy: trackByFn"
-                  [class.removed]="patient.endConsultation"
+                  *ngFor="let row of qv.rows; trackBy: trackByRow"
                   @fadeInOut
                 >
-                  <td style="text-align: center;">{{ i + 1 }}</td>
+                  <ng-container *ngIf="row.p as patient">
+                  <td style="text-align: center;">{{ row.no }}</td>
                   <td class="patient-name">
                     <span *ngIf="patient.patientName.length > 10" class="scrolling-name">
                       {{ patient.patientName }}
@@ -136,6 +137,12 @@
                   </td>
                   <td style="text-align: center;">
                     <span class="status" [ngClass]="patient.status">{{ patient.time }}</span>
+                  </td>
+                  </ng-container>
+                </tr>
+                <tr class="queue-more" *ngIf="qv.pageCount > 1">
+                  <td colspan="4">
+                    <span *ngIf="qv.more > 0">+ {{ qv.more }} more waiting · </span>Page {{ qv.pageNo }}/{{ qv.pageCount }}
                   </td>
                 </tr>
               </tbody>

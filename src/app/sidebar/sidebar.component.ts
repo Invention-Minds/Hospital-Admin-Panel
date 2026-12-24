@@ -5,7 +5,8 @@ import { SettingsComponent } from "../settings/settings/settings.component";
 import { AppointmentConfirmService } from '../services/appointment-confirm.service';
 import { ResearchCaseService } from '../services/research-case.service';
 import { NurseOrderService } from '../services/nurse-order.service';
-import { isQualityViewer, isQualityEditor, isInfectionControlEditor, canOpenFeedback, isFeedbackViewer, DEPARTMENT_HEAD } from '../quality/quality-access';
+import { QualityUnitService } from '../services/quality-unit.service';
+import { isQualityViewer, isQualityEditor, isInfectionControlEditor, canOpenFeedback, isFeedbackViewer, isManagementLevel, DEPARTMENT_HEAD } from '../quality/quality-access';
 
 @Component({
   selector: 'app-sidebar',
@@ -24,7 +25,9 @@ export class SidebarComponent implements OnInit {
   showCaseStudies = false;
   /** Doctors: medicines nurses entered for them, waiting for approval. */
   approvalsPending = 0;
-  constructor(private appointmentService: AppointmentConfirmService, private router: Router, private researchCases: ResearchCaseService, private nurseOrders: NurseOrderService) {}
+  /** HOD / deputy / executive of an active unit — gets the Audits link whatever the login type. */
+  sitsOnUnit = false;
+  constructor(private appointmentService: AppointmentConfirmService, private router: Router, private researchCases: ResearchCaseService, private nurseOrders: NurseOrderService, private qualityUnits: QualityUnitService) {}
 
   // ── Accordion state ───────────────────────────────────────────────────
   // Only one section is expanded at a time (strict accordion). expandedGroup
@@ -171,6 +174,10 @@ export class SidebarComponent implements OnInit {
       if (this.role) {
         this.researchCases.me().subscribe((m) => (this.showCaseStudies = m.isResearchDoctor || m.isCommittee || m.isAdmin));
       }
+      // Unit seat check only matters for people the Audits link isn't already shown to.
+      if (this.role && !this.showAuditsLink) {
+        this.qualityUnits.mine().subscribe({ next: (r) => (this.sitsOnUnit = !!r.data?.onUnit), error: () => (this.sitsOnUnit = false) });
+      }
       if (this.role === 'doctor') {
         this.nurseOrders.count().subscribe({ next: (c) => (this.approvalsPending = c.pending), error: () => (this.approvalsPending = 0) });
       }
@@ -249,9 +256,14 @@ export class SidebarComponent implements OnInit {
     return this.role === 'sub_admin' && this.subAdminType === 'Nursing Superintendent';
   }
   // Quality module access — mirrors backend src/api/_shared/quality-roles.ts.
-  // Viewers: super_admin + admin of type Quality Manager / Manager / Senior Manager / Management.
+  // Viewers: super_admin + admin of type Quality Manager / Manager / Senior Manager / Management
+  // / Medical Superintendent / Medical Director / CEO.
   get isQualityViewer(): boolean {
     return isQualityViewer();
+  }
+  // Admin of type Manager / Senior Manager / Management / Medical Superintendent / Medical Director / CEO.
+  get isManagementLevel(): boolean {
+    return isManagementLevel();
   }
   // Units & Escalation settings — Quality Manager / super_admin.
   get isQualityEditor(): boolean {
@@ -309,9 +321,9 @@ get isDepartmentHead(): boolean {
 isNotDepartmentHead(): boolean {
   return !this.isDepartmentHead;
 }
-/** Audits menu: Quality viewers, plus Department Heads for their unit's audits. */
+/** Audits menu: Quality viewers, Department Heads, and anyone who is HOD / deputy / executive of a unit. */
 get showAuditsLink(): boolean {
-  return this.isQualityViewer || this.isDepartmentHead;
+  return this.isQualityViewer || this.isDepartmentHead || this.sitsOnUnit;
 }
 
 /** Doctor Updates menu: booking desks (Tele Caller, Front Desk) and admins. */
@@ -378,6 +390,7 @@ get showDischargeSection(): boolean {
   return this.role === 'super_admin' || this.role === 'doctor'
     || this.subAdminType === 'Discharge Coordinator'
     || ['Manager', 'Management', 'Senior Manager', 'IT Manager','IT Support'].includes(this.adminType)
+    || this.isManagementLevel
     || this.isEstimator() || this.isIpBillingManager();
 }
 
@@ -385,6 +398,7 @@ get showReportingSection(): boolean {
   return this.role === 'super_admin'
     || this.isTVController()
     || ['Manager', 'Management', 'Senior Manager'].includes(this.adminType)
+    || this.isManagementLevel
     || (['super_admin', 'admin'].includes(this.role) && this.isNotIpBillingManager()
         && this.isNotRadiology() && !this.isMukund() && this.isNotLab()
         && this.isNotOT() && this.isNotTherapist());

@@ -490,8 +490,9 @@
       </div>
     </a>
 
-    <!-- Quality audits (checklists, scheduled audits, findings) — Quality viewers / editors
-         and Department Heads; other auditors and unit HODs reach their audits from the bell -->
+    <!-- Quality audits (checklists, scheduled audits, findings) — Quality viewers / editors,
+         Department Heads, and any unit HOD / deputy / executive (sitsOnUnit); other
+         auditors reach their audits from the bell -->
     <a [routerLink]="showAuditsLink ? '/quality/audits': null"
        routerLinkActive="active" class="icon-wrapper"
        *ngIf="showAuditsLink">
@@ -879,9 +880,9 @@
     </a>
 
     <!-- Dietary reports: patients / trays served -->
-    <a [routerLink]="(subAdminType === 'Canteen Staff' || subAdminType === 'Dietician' || isNursingSuper || role === 'super_admin' || (role === 'admin' && (adminType === 'Manager' || adminType === 'Senior Manager' || adminType === 'Management' || adminType === 'Quality Manager'))) ? '/dietetics/reports' : null"
+    <a [routerLink]="(subAdminType === 'Canteen Staff' || subAdminType === 'Dietician' || isNursingSuper || role === 'super_admin' || (role === 'admin' && (adminType === 'Manager' || adminType === 'Senior Manager' || adminType === 'Management' || adminType === 'Quality Manager')) || isManagementLevel) ? '/dietetics/reports' : null"
        routerLinkActive="active" class="icon-wrapper"
-       *ngIf="(subAdminType === 'Canteen Staff' || subAdminType === 'Dietician' || isNursingSuper || role === 'super_admin' || (role === 'admin' && (adminType === 'Manager' || adminType === 'Senior Manager' || adminType === 'Management' || adminType === 'Quality Manager')))">
+       *ngIf="(subAdminType === 'Canteen Staff' || subAdminType === 'Dietician' || isNursingSuper || role === 'super_admin' || (role === 'admin' && (adminType === 'Manager' || adminType === 'Senior Manager' || adminType === 'Management' || adminType === 'Quality Manager')) || isManagementLevel)">
       <div class="icon-content">
         <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="2em" height="2em" viewBox="0 0 24 24">
           <path fill="currentColor" d="M3 3h2v16h16v2H3zm4 10h3v5H7zm5-6h3v11h-3zm5 3h3v8h-3z"/>
@@ -911,7 +912,7 @@
          Manager/Management/Senior Manager/IT Manager admin types, the
          Estimator + IP Billing Manager sub-admin types, plus super_admin. -->
     <a routerLink="/estimation" routerLinkActive="active" class="icon-wrapper sidebar-section-start"
-       *ngIf="role === 'super_admin' || ['Manager','Management','Senior Manager','IT Manager','IT Support'].includes(adminType) || isEstimator() || isIpBillingManager()">
+       *ngIf="role === 'super_admin' || ['Manager','Management','Senior Manager','IT Manager','IT Support'].includes(adminType) || isManagementLevel || isEstimator() || isIpBillingManager()">
       <div class="icon-content">
         <svg xmlns="http://www.w3.org/2000/svg" width="2em" height="2em" viewBox="0 0 24 24" class="icon">
           <rect width="24" height="24" fill="none"/>
@@ -965,9 +966,9 @@
     </a>
 
     <!-- TV Control -->
-    <a [routerLink]="['Manager','Management','Senior Manager','IT Support'].includes(adminType) || role === 'super_admin' || isTVController() ? '/tv-control' : null"
+    <a [routerLink]="['Manager','Management','Senior Manager','IT Support'].includes(adminType) || isManagementLevel || role === 'super_admin' || isTVController() ? '/tv-control' : null"
        routerLinkActive="active" class="icon-wrapper"
-       *ngIf="['Manager','Management','Senior Manager','IT Support'].includes(adminType) || role === 'super_admin' || isTVController()">
+       *ngIf="['Manager','Management','Senior Manager','IT Support'].includes(adminType) || isManagementLevel || role === 'super_admin' || isTVController()">
       <div class="icon-content">
         <svg xmlns="http://www.w3.org/2000/svg" class="icon" width="2em" height="2em" viewBox="0 0 24 24">
           <path fill="currentColor" fill-rule="evenodd" d="M3.2 5.2v12.6h17.6V5.2zM2 5a1 1 0 0 1 1-1h18a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1zm6 15.9c0-.331.266-.6.601-.6H15.4c.332 0 .601.278.601.6v.6H8zm3.665-12.004H9.81V15H8.716V8.896H6.558v-.942h5.958l1.919 5.816h.029l1.924-5.816h1.167L15.04 15h-1.196z"/>

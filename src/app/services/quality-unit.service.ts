@@ -48,6 +48,10 @@ export class QualityUnitService {
   private base = `${environment.apiUrl}/quality/units`;
   constructor(private http: HttpClient) {}
 
+  /** The signed-in user's own unit seats (HOD / deputy, executive). */
+  mine(): Observable<{ data: { hodUnitIds: number[]; executiveUnitIds: number[]; onUnit: boolean } }> {
+    return this.http.get<{ data: { hodUnitIds: number[]; executiveUnitIds: number[]; onUnit: boolean } }>(`${this.base}/mine`);
+  }
   list(activeOnly = false): Observable<{ data: HospitalUnit[] }> {
     return this.http.get<{ data: HospitalUnit[] }>(this.base, { params: activeOnly ? { active: 'true' } : {} });
   }

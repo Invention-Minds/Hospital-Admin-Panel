@@ -259,8 +259,14 @@
 
 /* Status Styling */
 .status {
-  display: inline-block;
-  padding: 4px 6px;
+  /* Text centred in the badge; 40px tall including padding; badge lines up
+     with the name / time in the row (not the text baseline). */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  vertical-align: middle;
+  padding: 0 6px;
   border-radius: 4px;
   text-align: center;
   font-family: Poppins;
@@ -877,3 +883,25 @@ svg,
 .announcement-room{display:flex;align-items:baseline;justify-content:center;gap:14px;margin:8px 0 18px;padding:14px 24px;background:#fff;border-radius:14px;box-shadow:inset 0 0 0 3px rgba(120,53,15,.4)}
 .announcement-room .room-label{font-size:24px;font-weight:700;color:#78350f;letter-spacing:6px}
 .announcement-room .room-number{font-size:96px;font-weight:900;color:#dc2626;letter-spacing:-2px;line-height:1}
+
+/* ── Long queues ─────────────────────────────────────────────────────────
+   The table can't scroll (browsers ignore max-height on <table>, and nobody
+   scrolls a TV), so the list pages instead (queueView in tv.component.ts).
+   The card is also capped to the screen height as a safety net, so a TV at
+   another zoom / resolution clips inside the card instead of off-screen. */
+.doctor-card {
+  /* 110px above the card (header + slide padding), ~70px footer bar below. */
+  max-height: calc(100vh - 180px);
+  overflow: hidden;
+}
+.queue-table-1 tbody tr.queue-more {
+  background: transparent;
+  box-shadow: none;
+}
+.queue-table-1 tbody tr.queue-more td {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+  color: #003566;
+  padding: 6px;
+}

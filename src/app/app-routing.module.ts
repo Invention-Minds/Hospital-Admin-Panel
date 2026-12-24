@@ -1,5 +1,6 @@
 import { NgModule } from '@angular/core';
 import { RouterModule, Routes } from '@angular/router';
+import { QUALITY_VIEWER_ADMIN_TYPES } from './quality/quality-access';
 import { DashboardOverviewComponent } from './dashboard/dashboard-overview/dashboard-overview.component';
 import { DashboardDispatcherComponent } from './dashboards/dashboard-dispatcher/dashboard-dispatcher.component';
 import { DoctorDashboardComponent } from './dashboards/doctor-dashboard/doctor-dashboard.component';
@@ -183,8 +184,8 @@ const routes: Routes = [
   { path: 'pharmacy/queue', loadComponent: () => import('./ipd/pharmacy-queue/pharmacy-queue.component').then(m => m.PharmacyQueueComponent), canActivate: [authGuard] },
   { path: 'nurse/medication-inbox', loadComponent: () => import('./ipd/nurse-medication-inbox/nurse-medication-inbox.component').then(m => m.NurseMedicationInboxComponent), canActivate: [authGuard] },
   // Feedback analytics — feedback viewers (mirrors backend FEEDBACK_VIEWER).
-  { path: 'feedback/analytics', loadComponent: () => import('./feedback/feedback-analytics/feedback-analytics.component').then(m => m.FeedbackAnalyticsComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'], subAdminTypes: ['Patient Relations'] } },
-  { path: 'feedback', loadComponent: () => import('./feedback/feedback-inbox/feedback-inbox.component').then(m => m.FeedbackInboxComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'], subAdminTypes: ['Patient Relations', 'Front Desk'] } },
+  { path: 'feedback/analytics', loadComponent: () => import('./feedback/feedback-analytics/feedback-analytics.component').then(m => m.FeedbackAnalyticsComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES, subAdminTypes: ['Patient Relations'] } },
+  { path: 'feedback', loadComponent: () => import('./feedback/feedback-inbox/feedback-inbox.component').then(m => m.FeedbackInboxComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES, subAdminTypes: ['Patient Relations', 'Front Desk'] } },
   // Complaints are open to all staff (raise + own/assigned); the API scopes reads.
   { path: 'complaints', loadComponent: () => import('./feedback/complaint-inbox/complaint-inbox.component').then(m => m.ComplaintInboxComponent), canActivate:[authGuard] },
   { path: 'complaints/:id', loadComponent: () => import('./feedback/complaint-detail/complaint-detail.component').then(m => m.ComplaintDetailComponent), canActivate:[authGuard] },
@@ -198,26 +199,26 @@ const routes: Routes = [
   { path: 'quality/audits/runs/:id', loadComponent: () => import('./quality/audits/audit-run.component').then(m => m.AuditRunComponent), canActivate:[authGuard] },
   { path: 'quality/audits/checklists/:id', loadComponent: () => import('./quality/audits/audit-checklist-editor.component').then(m => m.AuditChecklistEditorComponent), canActivate:[authGuard] },
   // Phase 9.26 — Quality / NABH dashboard
-  { path: 'quality', loadComponent: () => import('./quality/quality-dashboard/quality-dashboard.component').then(m => m.QualityDashboardComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'] } },
+  { path: 'quality', loadComponent: () => import('./quality/quality-dashboard/quality-dashboard.component').then(m => m.QualityDashboardComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES } },
   // Phase 9.26 / Phase 1 — NABH 108-indicator master + capture
-  { path: 'quality/indicators', loadComponent: () => import('./quality/quality-indicators/quality-indicators.component').then(m => m.QualityIndicatorsComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'] } },
+  { path: 'quality/indicators', loadComponent: () => import('./quality/quality-indicators/quality-indicators.component').then(m => m.QualityIndicatorsComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES } },
   // Phase 9.26 / Phase 3 — RCA inbox + detail editor
-  { path: 'quality/rcas', loadComponent: () => import('./quality/quality-rca-inbox/quality-rca-inbox.component').then(m => m.QualityRcaInboxComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'] } },
-  { path: 'quality/rcas/:id', loadComponent: () => import('./quality/quality-rca-detail/quality-rca-detail.component').then(m => m.QualityRcaDetailComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'] } },
+  { path: 'quality/rcas', loadComponent: () => import('./quality/quality-rca-inbox/quality-rca-inbox.component').then(m => m.QualityRcaInboxComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES } },
+  { path: 'quality/rcas/:id', loadComponent: () => import('./quality/quality-rca-detail/quality-rca-detail.component').then(m => m.QualityRcaDetailComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES } },
   // Phase 9.26 / Phase 5a — Audit observation capture
-  { path: 'quality/audit', loadComponent: () => import('./quality/quality-audit/quality-audit.component').then(m => m.QualityAuditComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'] } },
+  { path: 'quality/audit', loadComponent: () => import('./quality/quality-audit/quality-audit.component').then(m => m.QualityAuditComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES } },
   // Phase 9.26 / Phase 5c — Monthly denominator capture
-  { path: 'quality/denominators', loadComponent: () => import('./quality/quality-denominators/quality-denominators.component').then(m => m.QualityDenominatorsComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'] } },
+  { path: 'quality/denominators', loadComponent: () => import('./quality/quality-denominators/quality-denominators.component').then(m => m.QualityDenominatorsComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES } },
   // Phase 9.26 / Phase 5b — Infection control capture
-  { path: 'quality/infection-control', loadComponent: () => import('./quality/quality-infection-control/quality-infection-control.component').then(m => m.QualityInfectionControlComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'], subAdminTypes: ['Infection Control Nurse'] } },
+  { path: 'quality/infection-control', loadComponent: () => import('./quality/quality-infection-control/quality-infection-control.component').then(m => m.QualityInfectionControlComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES, subAdminTypes: ['Infection Control Nurse'] } },
   // Phase 9.26 / Phase 5f — Facility / equipment registers
-  { path: 'quality/facility', loadComponent: () => import('./quality/quality-facility/quality-facility.component').then(m => m.QualityFacilityComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'] } },
+  { path: 'quality/facility', loadComponent: () => import('./quality/quality-facility/quality-facility.component').then(m => m.QualityFacilityComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES } },
   // Phase 9.26 / Phase 5e — Generic TAT event capture
-  { path: 'quality/tat-events', loadComponent: () => import('./quality/quality-tat-events/quality-tat-events.component').then(m => m.QualityTatEventsComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'] } },
+  { path: 'quality/tat-events', loadComponent: () => import('./quality/quality-tat-events/quality-tat-events.component').then(m => m.QualityTatEventsComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES } },
   // Phase 9.26 / Phase 5g — Pharmacy stock + expired drugs
-  { path: 'quality/pharmacy', loadComponent: () => import('./quality/quality-pharmacy/quality-pharmacy.component').then(m => m.QualityPharmacyComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'] } },
+  { path: 'quality/pharmacy', loadComponent: () => import('./quality/quality-pharmacy/quality-pharmacy.component').then(m => m.QualityPharmacyComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES } },
   // Phase 9.26 / Phase 5i — Lab/Radiology event log
-  { path: 'quality/lab-rad-events', loadComponent: () => import('./quality/quality-lab-rad/quality-lab-rad.component').then(m => m.QualityLabRadComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: ['Quality Manager', 'Manager', 'Senior Manager', 'Management'] } },
+  { path: 'quality/lab-rad-events', loadComponent: () => import('./quality/quality-lab-rad/quality-lab-rad.component').then(m => m.QualityLabRadComponent), canActivate:[authGuard, roleGuard], data: { adminTypes: QUALITY_VIEWER_ADMIN_TYPES } },
   // Phase 6 / Batch A — Notification target-role aliases
   { path: 'settings/role-aliases', loadComponent: () => import('./settings/role-aliases/role-aliases.component').then(m => m.RoleAliasesComponent), canActivate:[authGuard] },
   // Phase 9.20 — hospital emergency codes board (Code Blue / Red / …)

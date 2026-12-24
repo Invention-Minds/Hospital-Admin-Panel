@@ -36,6 +36,7 @@ interface Appointment {
   requestVia?: string; // Optional property
   created_at?: string;
   checkedIn?: boolean;
+  checkedInTime?: string | null;
   user?: any;
   selectedSlot?: boolean;
   scheduledTime?: string
@@ -90,6 +91,15 @@ export class TvComponent implements OnInit, OnDestroy {
   visibleDoctors: any[] = [];
   doctorSlides: any[][] = [];
 
+  // ── Long queues: Patient-In + Next stay pinned, the rest of the waiting
+  //    list shows QUEUE_PAGE_SIZE rows at a time and rotates every QUEUE_PAGE_MS.
+  // 2 pinned + 6 = 8 rows + the "more" line: what fits on a 1920×1080 TV.
+  readonly QUEUE_PAGE_SIZE = 6;
+  readonly QUEUE_PAGE_MS = 8000;
+  /** Ticks every QUEUE_PAGE_MS; each card shows page (tick % its page count). */
+  queuePageTick = 0;
+  private queuePageTimer: any = null;
+
   // ── Patient announcement (TTS) ──
   audioUnlocked: boolean = false;
   isMuted: boolean = false;
@@ -122,6 +132,7 @@ export class TvComponent implements OnInit, OnDestroy {
     this.intervalId = setInterval(() => {
       this.updateDateTime();
     }, 60000);
+    this.queuePageTimer = setInterval(() => { this.queuePageTick++; }, this.QUEUE_PAGE_MS);
     this.startAutoUpdate()
     // this.checkDoctorAvailability(); // Check patient delays
 
@@ -436,11 +447,9 @@ export class TvComponent implements OnInit, OnDestroy {
           todayAppointments.forEach(appointments => {
             appointments.actualTime = appointments.time
           })
-          todayAppointments.sort((a, b) => {
-            const timeA = this.parseTimeToMinutes(a.time);
-            const timeB = this.parseTimeToMinutes(b.time);
-            return timeA - timeB; // Ascending order
-          });
+          // First come, first served — same order as the doctor's Today list
+          // (without priority): by check-in time, slot time if none recorded.
+          todayAppointments.sort((a, b) => this.queueMinutes(a) - this.queueMinutes(b));
           // console.log(todayAppointments)
           // todayAppointments.forEach((appointment: any) => {
           //   if (appointment.checkedOut) {
@@ -557,6 +566,7 @@ export class TvComponent implements OnInit, OnDestroy {
 
   ngOnDestroy() {
     clearInterval(this.popupInterval);
+    if (this.queuePageTimer) clearInterval(this.queuePageTimer);
     if (this.intervalId) {
       clearInterval(this.intervalId);
     }
@@ -687,13 +697,10 @@ export class TvComponent implements OnInit, OnDestroy {
 
       const filteredAppointments = appointments.filter(appt => !appt.endConsultation);
 
-      // **Step 2: Sort appointments by time (earliest first)**
-      const sortedAppointments = [...filteredAppointments].sort((a, b) =>
-        this.parseTimeToMinutesAppt(a.time) - this.parseTimeToMinutesAppt(b.time)
-      );
-      const sortedTimeAppointments = [...filteredAppointments].sort((a, b) =>
-        this.parseTimeToMinutesAppt(a.time) - this.parseTimeToMinutesAppt(b.time)
-      );
+      // **Step 2: Queue order — check-in time (first come, first served)**
+      // (Not by `time`: it is overwritten with the predicted time / labels above.)
+      const sortedAppointments = [...filteredAppointments].sort((a, b) => this.queueMinutes(a) - this.queueMinutes(b));
+      const sortedTimeAppointments = [...sortedAppointments];
 
       // **Step 3: Assign statuses (Reset all first)**
       sortedAppointments.forEach((appointment, index) => {
@@ -718,11 +725,9 @@ export class TvComponent implements OnInit, OnDestroy {
         (appt) => appt.checkedIn === true && appt.checkedOut === false
       );
 
-      const sortedPendingAppointments = pendingAppointments.sort((a, b) =>
-        this.parseTimeToMinutesAppt(a.time) - this.parseTimeToMinutesAppt(b.time)
-      );
-
-      const nextAppointment = sortedPendingAppointments.length > 0 ? sortedPendingAppointments[0] : null;
+      // "Next" = first waiting patient who isn't postponed (a postponed patient
+      // shows "Pending" and must not leave the queue without a Next).
+      const nextAppointment = pendingAppointments.find((appt) => appt.postPond !== true) ?? null;
       console.log(nextAppointment)
 
       // **Step 5: Assign "Next" only after "PatientIn"**
@@ -733,14 +738,8 @@ export class TvComponent implements OnInit, OnDestroy {
         //         break; // Ensure only one "Next" is assigned
         //     }
         // }
-        if (nextAppointment.postPond === true) {
-          nextAppointment.status = 'Pending'
-          nextAppointment.time = 'Pending'
-        } else {
-          nextAppointment.status = "Next";
-          nextAppointment.time = "Next"
-        }
-
+        nextAppointment.status = "Next";
+        nextAppointment.time = "Next"
       }
 
 
@@ -760,6 +759,53 @@ export class TvComponent implements OnInit, OnDestroy {
   trackByFn(index: number, item: any): number {
     return item.id; // Use a unique identifier for tracking
   }
+
+  trackByRow(index: number, row: { p: any; no: number }): number {
+    return row.p.id;
+  }
+
+  /**
+   * What one doctor's card shows. Patient-In and Next are always pinned at the
+   * top; the other waiting patients show QUEUE_PAGE_SIZE at a time, rotating
+   * pages. `no` is the patient's real place in the queue (so page 2 starts at
+   * 11, not 1). Finished patients are left out.
+   */
+  queueView(doctor: any): {
+    rows: { p: any; no: number }[]; total: number; more: number; pageNo: number; pageCount: number;
+  } {
+    const active: any[] = (doctor?.patients ?? []).filter((p: any) => !p.endConsultation);
+    const numbered = active.map((p, i) => ({ p, no: i + 1 }));
+    const pinned = [
+      ...numbered.filter((r) => r.p.status === 'PatientIn'),
+      ...numbered.filter((r) => r.p.status === 'Next'),
+    ];
+    const rest = numbered.filter((r) => !pinned.includes(r));
+    const size = this.QUEUE_PAGE_SIZE;
+    const pageCount = Math.max(1, Math.ceil(rest.length / size));
+    const page = this.queuePageTick % pageCount;
+    const shown = rest.slice(page * size, page * size + size);
+    return {
+      rows: [...pinned, ...shown],
+      total: active.length,
+      more: rest.length - shown.length,
+      pageNo: page + 1,
+      pageCount,
+    };
+  }
+  /**
+   * Queue position in minutes since midnight: when the patient checked in, or
+   * the booked slot if no check-in time was recorded. Uses `actualTime` (the
+   * booked slot) because `time` is overwritten with the predicted time / labels.
+   */
+  queueMinutes(a: any): number {
+    if (a?.checkedInTime) {
+      const t = new Date(a.checkedInTime);
+      if (!isNaN(t.getTime())) return t.getHours() * 60 + t.getMinutes() + t.getSeconds() / 60;
+    }
+    const slot = a?.actualTime || a?.time;
+    return slot && /\d{1,2}:\d{2}\s?(AM|PM)/i.test(slot) ? this.parseTimeToMinutes(slot) : Number.MAX_SAFE_INTEGER;
+  }
+
   parseTimeToMinutesAppt(timeString: string): number {
     const match = timeString.match(/(\d{1,2}):(\d{2})\s?(AM|PM)/);
     if (!match) return 0;

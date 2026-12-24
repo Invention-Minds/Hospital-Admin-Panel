@@ -10,7 +10,13 @@ export const NURSING_SUPERINTENDENT = 'Nursing Superintendent';
 export const SENIOR_MANAGEMENT = ['Manager', 'Senior Manager', 'Management'];
 // Escalation-matrix executives — read every incident / complaint, receive escalations.
 export const QUALITY_EXECUTIVES = ['Medical Superintendent', 'Medical Director', 'CEO'];
-export const QUALITY_VIEWER_ADMIN_TYPES = [QUALITY_MANAGER, ...SENIOR_MANAGEMENT];
+/** Senior management plus the Medical Superintendent / Director / CEO — they see what Management sees. */
+export const MANAGEMENT_LEVEL = [...SENIOR_MANAGEMENT, ...QUALITY_EXECUTIVES];
+export const QUALITY_VIEWER_ADMIN_TYPES = [QUALITY_MANAGER, ...MANAGEMENT_LEVEL];
+
+export function isManagementLevel(): boolean {
+  return isAdminOfType(MANAGEMENT_LEVEL);
+}
 
 export function isQualityExecutive(): boolean {
   return isAdminOfType(QUALITY_EXECUTIVES);

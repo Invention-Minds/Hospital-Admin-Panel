@@ -16,7 +16,7 @@ export class PrescriptionService {
   }
 
   /** The prescribing doctor corrects today's prescription (replaces its medicines). */
-  updatePrescription(prescriptionId: string, body: { tablets: any[] }) {
+  updatePrescription(prescriptionId: string, body: { tablets: any[]; remarks?: string }) {
     return this.http.put(`${this.baseUrl}/${encodeURIComponent(prescriptionId)}`, body);
   }
 

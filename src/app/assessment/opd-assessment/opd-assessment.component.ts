@@ -974,9 +974,9 @@ loadAssessment(appointmentId: number) {
    * pdfMake nodes for the on-screen prescription (drug rows). Returns [] when
    * the prescription grid isn't mounted or has no filled rows.
    */
-  private buildPrescriptionPdf(rx: { prescribedDate: string; tablets: any[] } | null): any[] {
+  private buildPrescriptionPdf(rx: { prescribedDate: string; tablets: any[]; remarks?: string } | null): any[] {
     // Shared with the patient module's visit summary so both print the same table.
-    return buildPrescriptionBlocks(rx?.tablets ?? []);
+    return buildPrescriptionBlocks(rx?.tablets ?? [], rx?.remarks);
   }
 
 

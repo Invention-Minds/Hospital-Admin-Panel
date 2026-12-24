@@ -17,8 +17,9 @@ type DashboardView =
  *
  * Detection rules (most specific first):
  *  - role=doctor → doctor dashboard
- *  - role=admin + adminType=Management → management (the API only serves
- *    Management and super admins; super admins open /dashboard/management)
+ *  - role=admin + adminType Management / Medical Superintendent / Medical
+ *    Director / CEO → management (the API only serves those and super admins;
+ *    super admins open /dashboard/management)
  *  - role=admin (other, incl. IP Billing Manager) → legacy
  *  - role=sub_admin + subAdminType=Nursing Superintendent → nursing superintendent
  *  - role=sub_admin + subAdminType=Nurse (or legacy nurse subtypes) → bedside nurse
@@ -59,9 +60,11 @@ export class DashboardDispatcherComponent implements OnInit {
     }
 
     if (role === 'admin') {
-      // The management dashboard is for Management only (the API refuses other
-      // admins); everyone else keeps the general overview.
-      this.targetView = adminType === 'management' ? 'management' : 'legacy';
+      // The management dashboard is for Management and the Medical
+      // Superintendent / Director / CEO (the API refuses other admins); everyone
+      // else keeps the general overview.
+      const managementView = ['management', 'medical superintendent', 'medical director', 'ceo'];
+      this.targetView = managementView.includes(adminType) ? 'management' : 'legacy';
       return;
     }
 

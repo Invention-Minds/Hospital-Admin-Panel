@@ -741,6 +741,30 @@ loadAssessment(appointmentId: number) {
   }
 
   /**
+   * Merge voice/AI values into the template form without losing what the
+   * doctor already entered: empty answers are skipped, and table fields
+   * (e.g. ENT ear R/L grid) are merged cell by cell.
+   */
+  private mergeAiValues(current: Record<string, any>, incoming?: Record<string, unknown> | null): Record<string, any> {
+    const next: Record<string, any> = { ...current };
+    for (const [key, value] of Object.entries(incoming ?? {})) {
+      if (value === null || value === undefined) continue;
+      if (typeof value === 'string' && !value.trim()) continue;
+      if (typeof value === 'object' && !Array.isArray(value)) {
+        const prev = current[key] && typeof current[key] === 'object' ? current[key] : {};
+        const table: Record<string, any> = { ...prev };
+        for (const [row, cells] of Object.entries(value as Record<string, any>)) {
+          table[row] = { ...(prev[row] ?? {}), ...(cells ?? {}) };
+        }
+        next[key] = table;
+        continue;
+      }
+      next[key] = value;
+    }
+    return next;
+  }
+
+  /**
    * Phase 9.21 — send the doctor's dictation to OpenAI, which structures it
    * into the selected template's fields. The result only PRE-FILLS the form;
    * the doctor reviews/edits before saving (never auto-saved).
@@ -768,7 +792,7 @@ loadAssessment(appointmentId: number) {
       next: (r) => {
         this.aiDrafting = false;
         // Merge AI values over the current ones (only known keys come back).
-        this.templateValues = { ...this.templateValues, ...(r.templatedValueMap ?? {}) };
+        this.templateValues = this.mergeAiValues(this.templateValues, r.templatedValueMap);
         this.messageService.add({ severity: 'success', summary: 'AI draft ready', detail: 'Review and edit before saving.', life: 4000 });
       },
       error: (e) => {
@@ -1494,7 +1518,7 @@ loadAssessment(appointmentId: number) {
 
       if (this.isTemplated && res.templatedValueMap) {
         // Merge structured speech into the dynamic template fields.
-        this.templateValues = { ...this.templateValues, ...res.templatedValueMap };
+        this.templateValues = this.mergeAiValues(this.templateValues, res.templatedValueMap);
       } else {
         // Legacy fixed sections.
         this.updateSection('history', res.history);

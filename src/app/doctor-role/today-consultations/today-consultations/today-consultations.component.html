@@ -48,7 +48,8 @@
           <div class="tc-chips">
             <span class="tc-chip" *ngIf="a.patientType">{{ a.patientType }}</span>
             <span class="tc-chip">Slot {{ a.time }}</span>
-            <span class="tc-chip" *ngIf="waitingMinutes(a) as w" [class.tc-chip-alert]="w >= 20">Waiting {{ w }} min</span>
+            <span class="tc-chip" *ngIf="waitingMinutes(a) as w" [class.tc-chip-alert]="w >= 20 && !isStaleWait(w)"
+              [class.tc-chip-stale]="isStaleWait(w)">{{ isStaleWait(w) ? 'Checked in ' + staleWaitLabel(w) + ' ago – not seen' : 'Waiting ' + w + ' min' }}</span>
             <span class="tc-chip" *ngIf="waitingMinutes(a) === 0">Just arrived</span>
           </div>
           <div class="tc-card-foot">

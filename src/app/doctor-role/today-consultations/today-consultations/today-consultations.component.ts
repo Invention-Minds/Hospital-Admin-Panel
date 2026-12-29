@@ -434,6 +434,23 @@ export class TodayConsultationsComponent {
     return Math.max(0, Math.floor((this.nowTick - t) / 60000));
   }
 
+  /**
+   * After this many minutes a checked-in patient has most likely left or was
+   * checked in before arriving: stop showing a running red wait count.
+   */
+  private readonly STALE_WAIT_MIN = 120;
+
+  isStaleWait(minutes: number | null): boolean {
+    return minutes !== null && minutes >= this.STALE_WAIT_MIN;
+  }
+
+  /** "2h", "8h 15m" — for the "Checked in … ago – not seen" chip. */
+  staleWaitLabel(minutes: number): string {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return m ? `${h}h ${m}m` : `${h}h`;
+  }
+
   /** Minutes from Start to Finish, for completed patients. */
   consultMinutes(a: any): number | null {
     if (!a.checkedOutTime || !a.endConsultationTime) return null;
@@ -454,7 +471,7 @@ export class TodayConsultationsComponent {
     const done = all.filter(a => this.boardColumn(a) === 'done');
     const took = done.map(a => this.consultMinutes(a)).filter((m): m is number => m !== null);
     const waits = all.filter(a => this.boardColumn(a) === 'waiting')
-      .map(a => this.waitingMinutes(a)).filter((m): m is number => m !== null);
+      .map(a => this.waitingMinutes(a)).filter((m): m is number => m !== null && !this.isStaleWait(m));
     return {
       avgConsult: took.length ? Math.round(took.reduce((x, y) => x + y, 0) / took.length) : null,
       longestWait: waits.length ? Math.max(...waits) : null,

@@ -6,6 +6,15 @@
 
 export const FOLLOW_UP_OPTIONS = ['5 days', '1 week', '1 month', '3 months'] as const;
 export const FOLLOW_UP_CUSTOM = 'Custom';
+/** Dropdown choice that shows a calendar; the picked day is saved as 'YYYY-MM-DD'. */
+export const FOLLOW_UP_DATE = 'Pick date';
+
+const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** True when the saved follow-up is a calendar date ('YYYY-MM-DD'). */
+export function isFollowUpDate(v: string | null | undefined): boolean {
+  return ISO_DAY.test(String(v ?? '').trim());
+}
 
 /** One vaccine row — the columns of the hospital's immunisation card. */
 export interface VaccinationEntry {
@@ -103,6 +112,8 @@ function periodToDate(period: string, from: Date): Date | null {
 /** Review date for a follow-up period counted from the visit date (YYYY-MM-DD or Date). */
 export function followUpDueDate(followUp: string | null | undefined, visitDate: string | Date | null | undefined): Date | null {
   if (!followUp) return null;
+  const iso = String(followUp).trim().match(ISO_DAY);
+  if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
   const base = visitDate ? new Date(visitDate) : new Date();
   if (isNaN(base.getTime())) return null;
   return periodToDate(followUp, base);
@@ -115,6 +126,7 @@ const fmt = (d: Date, withYear: boolean) =>
 export function followUpPrintText(followUp: string | null | undefined, visitDate?: string | Date | null): string {
   if (!followUp) return '';
   const due = followUpDueDate(followUp, visitDate);
+  if (due && isFollowUpDate(followUp)) return `Review on ${fmt(due, true)}`;
   return due ? `Review after ${followUp} (on ${fmt(due, true)})` : `Review: ${followUp}`;
 }
 
@@ -122,6 +134,7 @@ export function followUpPrintText(followUp: string | null | undefined, visitDate
 export function followUpShortLabel(followUp: string | null | undefined, visitDate?: string | Date | null): string {
   if (!followUp) return '';
   const due = followUpDueDate(followUp, visitDate);
+  if (due && isFollowUpDate(followUp)) return `Review: ${fmt(due, false)}`;
   return due ? `Review: ${followUp} (${fmt(due, false)})` : `Review: ${followUp}`;
 }
 

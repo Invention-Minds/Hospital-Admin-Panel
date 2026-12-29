@@ -19,7 +19,7 @@ import {
   OPD_ASSESSMENT_PDF_STYLES,
 } from '../../shared/pdf/opd-assessment-pdf';
 import {
-  FOLLOW_UP_CUSTOM, FOLLOW_UP_OPTIONS, VACCINE_GROUPS, VaccinationEntry, followUpPrintText, parseVaccinations, vaccineAge,
+  FOLLOW_UP_CUSTOM, FOLLOW_UP_DATE, FOLLOW_UP_OPTIONS, isFollowUpDate, VACCINE_GROUPS, VaccinationEntry, followUpPrintText, parseVaccinations, vaccineAge,
 } from '../../shared/opd/followup-vaccination';
 import { VoiceOpdService } from '../../services/voice-opd/voice-opd.service';
 import { DieteticsService } from '../../services/dietetics.service';
@@ -202,6 +202,8 @@ export class OpdAssessmentComponent {
     enteralFeed: '',
     npo: false,
     allergies: '',
+    knownDrugAllergy: null as boolean | null,
+    drugAllergyDetails: '',
 
     // Pain Score
     painScore: '',
@@ -354,6 +356,8 @@ export class OpdAssessmentComponent {
       enteralFeed: '',
       npo: false,
       allergies: '',
+      knownDrugAllergy: null,
+      drugAllergyDetails: '',
       painScore: '',
       otherScreening: false,
       counsellingImplants: false,
@@ -376,22 +380,36 @@ export class OpdAssessmentComponent {
   // ─── Follow-up / Review + Vaccination (end of the note) ─────────────────
   readonly followUpOptions = FOLLOW_UP_OPTIONS;
   readonly followUpCustom = FOLLOW_UP_CUSTOM;
+  readonly followUpDateChoice = FOLLOW_UP_DATE;
   readonly vaccineGroups = VACCINE_GROUPS;
   /** Dropdown value: one of followUpOptions, 'Custom', or '' (none). */
   followUpChoice = '';
   followUpCustomText = '';
+  /** 'YYYY-MM-DD' picked on the calendar when followUpChoice is 'Pick date'. */
+  followUpDate = '';
   vaccinations: VaccinationEntry[] = [];
 
   private setFollowUpChoice(saved: string | null | undefined): void {
     const v = (saved ?? '').trim();
+    this.followUpDate = '';
     if (!v) { this.followUpChoice = ''; this.followUpCustomText = ''; }
+    else if (isFollowUpDate(v)) { this.followUpChoice = FOLLOW_UP_DATE; this.followUpDate = v; this.followUpCustomText = ''; }
     else if ((FOLLOW_UP_OPTIONS as readonly string[]).includes(v)) { this.followUpChoice = v; this.followUpCustomText = ''; }
     else { this.followUpChoice = FOLLOW_UP_CUSTOM; this.followUpCustomText = v; }
   }
 
   /** The follow-up value saved on the note ('' = none). */
   get followUpValue(): string {
+    if (this.followUpChoice === FOLLOW_UP_DATE) return isFollowUpDate(this.followUpDate) ? this.followUpDate : '';
     return this.followUpChoice === FOLLOW_UP_CUSTOM ? this.followUpCustomText.trim() : this.followUpChoice;
+  }
+
+  /** Earliest date the calendar allows: the visit day (today if unknown). */
+  get followUpMinDate(): string {
+    const d = this.formData?.date ? new Date(this.formData.date) : new Date();
+    const base = isNaN(d.getTime()) ? new Date() : d;
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${base.getFullYear()}-${p(base.getMonth() + 1)}-${p(base.getDate())}`;
   }
 
   /** "on 19 Dec 2026" hint under the dropdown. */
@@ -609,6 +627,8 @@ loadAssessment(appointmentId: number) {
           enteralFeed: data.enteralFeed || '',
           npo: data.npo || false,
           allergies: data.allergies || '',
+          knownDrugAllergy: typeof data.knownDrugAllergy === 'boolean' ? data.knownDrugAllergy : null,
+          drugAllergyDetails: data.drugAllergyDetails || '',
 
           painScore: data.painScore || '',
           otherScreening: data.screeningReq || false,
@@ -833,6 +853,11 @@ loadAssessment(appointmentId: number) {
 
 
   submitForm() {
+    if (this.formData.knownDrugAllergy === true && !String(this.formData.drugAllergyDetails || '').trim()) {
+      this.messageService.add({ severity: 'warn', summary: 'Drug allergy', detail: 'Enter the drug allergy details (drug and reaction).' });
+      return;
+    }
+    if (this.formData.knownDrugAllergy !== true) this.formData.drugAllergyDetails = '';
     this.isSubmitting = true;
     this.formData.age = this.formData.age.toString()
     this.formData.appointmentId = this.appointmentId;

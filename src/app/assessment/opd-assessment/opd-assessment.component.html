@@ -13,7 +13,8 @@
         <span *ngIf="formData?.date"> · {{ formData.date | date:'dd MMM yyyy' }}</span>
       </div>
     </div>
-    <span class="opd-chip opd-chip-red" *ngIf="formData?.allergies">⚠ Allergy: {{ formData.allergies }}</span>
+    <span class="opd-chip opd-chip-red" *ngIf="formData?.knownDrugAllergy === true">⚠ Drug allergy: {{ formData.drugAllergyDetails || 'Yes' }}</span>
+    <span class="opd-chip opd-chip-red" *ngIf="formData?.allergies">⚠ Food allergy: {{ formData.allergies }}</span>
   </div>
 
   <!-- Scanned written note — uploaded from the doctor's DocMinds app. View only here. -->
@@ -130,6 +131,19 @@
           <label class="opd-vital"><span>Height</span><input type="text" id="height" [(ngModel)]="formData.height" name="height"></label>
           <label class="opd-vital"><span>Weight</span><input type="text" id="weight" [(ngModel)]="formData.weight" name="weight"></label>
         </div>
+
+        <div class="form-row opd-drug-allergy">
+          <span class="opd-da-q">Any known drug allergy?</span>
+          <label class="opd-check"><input type="radio" name="knownDrugAllergy" [value]="false"
+              [(ngModel)]="formData.knownDrugAllergy"> No</label>
+          <label class="opd-check"><input type="radio" name="knownDrugAllergy" [value]="true"
+              [(ngModel)]="formData.knownDrugAllergy"> Yes</label>
+          <div class="input-container opd-da-details" *ngIf="formData.knownDrugAllergy === true">
+            <input type="text" id="drugAllergyDetails" [(ngModel)]="formData.drugAllergyDetails"
+              name="drugAllergyDetails" placeholder=" " class="custom-input" required maxlength="2000">
+            <label for="drugAllergyDetails" class="custom-label">Drug allergy details (drug &amp; reaction) *</label>
+          </div>
+        </div>
       </section>
 
       <!-- Nutrition & Pain -->
@@ -154,7 +168,7 @@
           <div class="input-container">
             <input type="text" id="allergies" [(ngModel)]="formData.allergies" name="allergies" placeholder=" "
               class="custom-input">
-            <label for="allergies" class="custom-label">Allergies</label>
+            <label for="allergies" class="custom-label">Food Allergies</label>
           </div>
           <label class="opd-check">
             <input type="checkbox" [(ngModel)]="formData.npo" name="npo"> NPO
@@ -287,6 +301,9 @@
       <!-- Phase 9.22 — Prescription capture (full parity with consulting notes) -->
       <section class="opd-sec" id="opd-sec-prescription">
         <h3 class="opd-sec-t">Prescription</h3>
+        <div class="opd-rx-allergy" *ngIf="formData?.knownDrugAllergy === true">
+          ⚠ Known drug allergy: {{ formData.drugAllergyDetails || 'Yes (details not entered)' }}
+        </div>
         <app-prescription-capture
           #prescriptionComp
           [prn]="formData.uhid"
@@ -381,8 +398,11 @@
           <select class="custom-input followup-select" [(ngModel)]="followUpChoice" name="followUpChoice" title="Follow-up / Review">
             <option value="">No follow-up</option>
             <option *ngFor="let o of followUpOptions" [value]="o">{{ o }}</option>
+            <option [value]="followUpDateChoice">Pick date…</option>
             <option [value]="followUpCustom">Custom…</option>
           </select>
+          <input *ngIf="followUpChoice === followUpDateChoice" type="date" class="custom-input followup-date"
+            [(ngModel)]="followUpDate" name="followUpDate" [min]="followUpMinDate" title="Review date" />
           <input *ngIf="followUpChoice === followUpCustom" type="text" class="custom-input followup-custom"
             [(ngModel)]="followUpCustomText" name="followUpCustomText" maxlength="100"
             placeholder="e.g. 10 days, 2 weeks, after reports" />

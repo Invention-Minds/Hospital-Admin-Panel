@@ -35,7 +35,8 @@
       <div><b>Oral:</b> {{ data.oralDiet }}</div>
       <div><b>Enteral:</b> {{ data.enteralFeed }}</div>
       <div><b>NPO:</b> {{ data.npo ? 'Yes' : 'No' }}</div>
-      <div><b>Allergies:</b> {{ data.allergies || 'None' }}</div>
+      <div><b>Known drug allergy:</b> {{ data.knownDrugAllergy === true ? ('Yes' + (data.drugAllergyDetails ? ' – ' + data.drugAllergyDetails : '')) : data.knownDrugAllergy === false ? 'No' : '—' }}</div>
+      <div><b>Food allergies:</b> {{ data.allergies || 'None' }}</div>
     </div>
   
     <h4>Pain Scores:</h4>

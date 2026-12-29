@@ -42,6 +42,8 @@ export interface InvestigationResult {
 export interface PendingTest {
   name: string;
   dept: ResultDepartment;
+  /** Radiology only: side the doctor chose (Right / Left / Both). */
+  side?: string | null;
 }
 
 export interface PendingOrderRow {

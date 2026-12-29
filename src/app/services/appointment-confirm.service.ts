@@ -35,6 +35,7 @@ export interface InvestigationOrderPayload {
   radiologyTests: number[];
   packages: number[];
   radiology?: RadiologySafetyInfo; // present only when a radiology study is ordered
+  radLaterality?: Record<string, string>; // radiology test id → Right / Left / Both
 }
 
 export interface Appointment {

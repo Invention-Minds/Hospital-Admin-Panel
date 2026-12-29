@@ -310,6 +310,7 @@ export function buildSavedVisitSummaryContent(input: SavedVisitSummaryInput): an
 
       dietType: a.oralDiet, enteralFeed: a.enteralFeed,
       npo: a.npo, allergies: a.allergies,
+      knownDrugAllergy: a.knownDrugAllergy, drugAllergyDetails: a.drugAllergyDetails,
       painScore: a.painScore,
       otherScreening: a.screeningReq, counsellingImplants: a.implantCounsel,
 

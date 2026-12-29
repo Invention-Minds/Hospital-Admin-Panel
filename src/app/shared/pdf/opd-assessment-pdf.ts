@@ -92,6 +92,8 @@ export interface OpdAssessmentPdfData {
   enteralFeed?: string;
   npo?: boolean;
   allergies?: string;
+  knownDrugAllergy?: boolean | null;
+  drugAllergyDetails?: string | null;
   painScore?: string;
   otherScreening?: boolean;
   counsellingImplants?: boolean;
@@ -181,13 +183,19 @@ export function buildOpdAssessmentContent(input: OpdAssessmentPdfInput): any[] {
     // Vitals as chips (blank readings are left out)
     ...(vitals ? [csHeading("Vitals"), vitals] : []),
 
+    // Allergies — drug allergy first (prescribing safety), then food
+    csHeading("Allergies"),
+    csKeyValue([
+      ['Known drug allergy', d.knownDrugAllergy === true ? `Yes – ${d.drugAllergyDetails || ''}`.replace(/ – $/, '') : d.knownDrugAllergy === false ? 'No' : '—'],
+      ['Food allergies', d.allergies || 'None'],
+    ], 90),
+
     // Nutrition
     csHeading("Nutritional Assessment"),
     csKeyValue([
       ['Oral diet', d.dietType || ''],
       ['Enteral feed', d.enteralFeed || ''],
       ['NPO', d.npo ? 'Yes' : 'No'],
-      ['Allergies', d.allergies || 'None'],
     ], 90),
 
     // Pain Score (all bands, the selected one highlighted)

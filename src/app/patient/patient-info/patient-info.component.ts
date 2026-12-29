@@ -2,6 +2,7 @@
 import { inject, Component, OnInit, Input, EventEmitter, Output, ViewChild, ElementRef, ChangeDetectorRef } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AppointmentConfirmService } from '../../services/appointment-confirm.service';
+import { radiologySideOf } from '../../shared/opd/radiology-side';
 import {
   assessmentDetailBlocks,
   assessmentTemplatedGroups,
@@ -74,6 +75,12 @@ export class PatientInfoComponent implements OnInit {
   constructor(private route: ActivatedRoute, private patientService: AppointmentConfirmService, private secondService: AppointmentConfirmService, private cdr: ChangeDetectorRef, private downloadOtp: DownloadOtpService,
     private alertSvc: AlertService) { }
   @ViewChild('printSection') printSection!: ElementRef;
+
+  /** Right / Left / Both the doctor chose for a radiology test on this order. */
+  sideOf(order: any, testId: number): string {
+    return radiologySideOf(order, testId);
+  }
+
   ngOnInit(): void {
     console.log(this.patient)
     this.prn = this.patient.prn;

@@ -12,6 +12,7 @@ import {
 import { InvestigationSeederService } from './investigation-seeder.service';
 import { LAB_TEST_SEED } from './investigation-catalog.seed';
 import { DownloadOtpService } from '../../shared/download-otp/download-otp.service';
+import { RADIOLOGY_SIDES, radiologySideOf, withSide } from '../../shared/opd/radiology-side';
 
 interface CatalogTest {
   id: number;
@@ -307,9 +308,22 @@ export class InvestigationOrderComponent implements OnInit, OnChanges {
   }
 
   toggleRadiology(id: number): void {
-    this.selectedRadiologyIds.has(id)
-      ? this.selectedRadiologyIds.delete(id)
-      : this.selectedRadiologyIds.add(id);
+    if (this.selectedRadiologyIds.has(id)) {
+      this.selectedRadiologyIds.delete(id);
+      delete this.radSides[id];
+    } else {
+      this.selectedRadiologyIds.add(id);
+    }
+  }
+
+  /** Right / Left / Both per selected radiology test (blank = no side). */
+  radSides: Record<number, string> = {};
+  readonly radiologySides = RADIOLOGY_SIDES;
+
+  /** Click the chosen side again to clear it. */
+  setRadSide(id: number, side: string): void {
+    if (this.radSides[id] === side) delete this.radSides[id];
+    else this.radSides[id] = side;
   }
 
   toggleComorbidity(value: string): void {
@@ -342,14 +356,14 @@ export class InvestigationOrderComponent implements OnInit, OnChanges {
   get selectedRadiologyNames(): string[] {
     return this.radiologyTests
       .filter((t) => this.selectedRadiologyIds.has(t.id))
-      .map((t) => t.description);
+      .map((t) => withSide(t.description, this.radSides[t.id]));
   }
 
   orderLabNames(o: any): string {
     return (o?.labTests ?? []).map((t: any) => t.description).join(', ');
   }
   orderRadiologyNames(o: any): string {
-    return (o?.radiologyTests ?? []).map((t: any) => t.description).join(', ');
+    return (o?.radiologyTests ?? []).map((t: any) => withSide(t.description, radiologySideOf(o, t.id))).join(', ');
   }
 
   /** Selected lab tests grouped by department, for the OPD print table. */
@@ -367,6 +381,7 @@ export class InvestigationOrderComponent implements OnInit, OnChanges {
   clearSelection(): void {
     this.selectedLabIds.clear();
     this.selectedRadiologyIds.clear();
+    this.radSides = {};
     this.remarks = '';
     this.radiology = { comorbidities: [] };
   }
@@ -409,7 +424,7 @@ export class InvestigationOrderComponent implements OnInit, OnChanges {
     for (const [dept, set] of deptMap) labByDept.push({ department: dept, tests: [...set] });
 
     const radSet = new Set<string>(this.selectedRadiologyNames);
-    for (const o of visitOrders) for (const t of o?.radiologyTests ?? []) radSet.add(t.description);
+    for (const o of visitOrders) for (const t of o?.radiologyTests ?? []) radSet.add(withSide(t.description, radiologySideOf(o, t.id)));
 
     const remarks =
       this.remarks?.trim() || visitOrders.find((o) => o?.remarks)?.remarks || '';
@@ -588,6 +603,8 @@ export class InvestigationOrderComponent implements OnInit, OnChanges {
       radiologyTests: Array.from(this.selectedRadiologyIds),
       packages: [],
     };
+    const sides = Object.entries(this.radSides).filter(([id, s]) => s && this.selectedRadiologyIds.has(Number(id)));
+    if (sides.length) payload.radLaterality = Object.fromEntries(sides);
     if (this.hasRadiology) {
       const { otherComorbidity, ...rad } = this.radiology;
       const comorbidities = [...(rad.comorbidities ?? [])];

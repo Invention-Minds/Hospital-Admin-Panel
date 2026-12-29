@@ -278,7 +278,7 @@
                       <!-- Radiology Tests -->
                       <tr *ngFor="let radio of order.radiologyTests">
                         <td style="padding-left: 20px;">Radiology</td>
-                        <td>{{ radio.description }}</td>
+                        <td>{{ radio.description }}{{ sideOf(order, radio.id) ? ' – ' + sideOf(order, radio.id) : '' }}</td>
                         <!-- <td>{{ radio.department }}</td> -->
                       </tr>
               

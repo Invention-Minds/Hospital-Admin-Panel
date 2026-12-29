@@ -245,6 +245,16 @@
 .rad-group .rad-modality:hover { background: var(--inv-accent-soft); }
 .rad-group .rad-modality input { margin-top: 2px; }
 
+/* Right / Left / Both for a ticked radiology test */
+.rad-side { margin-left: auto; display: inline-flex; flex: 0 0 auto; border: 1px solid var(--inv-border); border-radius: 6px; overflow: hidden; }
+.rad-side button {
+  border: 0; background: #fff; color: #475569; font-size: 11px; font-weight: 600;
+  padding: 2px 8px; cursor: pointer; line-height: 1.4;
+}
+.rad-side button + button { border-left: 1px solid var(--inv-border); }
+.rad-side button:hover { background: var(--inv-accent-soft); }
+.rad-side button.on { background: var(--inv-accent); color: #fff; }
+
 .rad-header-row {
   display: flex; align-items: center; gap: 10px;
   background: var(--inv-header-bg); border-bottom: 1px solid var(--inv-border); padding: 6px 10px;

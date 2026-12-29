@@ -122,7 +122,7 @@
                         (change)="openUpload(row, { name: $any($event.target).value.split('::')[0], dept: $any($event.target).value.split('::')[1] }); $any($event.target).value=''">
                   <option value="" disabled>Upload result…</option>
                   <option *ngFor="let t of row.pendingTests" [value]="t.name + '::' + t.dept">
-                    {{ t.name }} ({{ t.dept }})
+                    {{ t.name }}{{ t.side ? ' – ' + t.side : '' }} ({{ t.dept }})
                   </option>
                 </select>
               </ng-container>

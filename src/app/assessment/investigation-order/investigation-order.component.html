@@ -123,6 +123,12 @@
                 [checked]="selectedRadiologyIds.has(r.id)"
                 (change)="toggleRadiology(r.id)" />
               <span>{{ r.description }}</span>
+              <span class="rad-side" *ngIf="selectedRadiologyIds.has(r.id)" (click)="$event.preventDefault()">
+                <button type="button" *ngFor="let s of radiologySides"
+                        [class.on]="radSides[r.id] === s"
+                        [title]="radSides[r.id] === s ? 'Click again to clear' : s"
+                        (click)="setRadSide(r.id, s)">{{ s }}</button>
+              </span>
             </label>
           </div>
         </div>
